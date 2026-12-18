@@ -21,12 +21,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependencies
+      - name: Install Python dependencies
         working-directory: _ci_source
         run: python -m pip install -r requirements-test.txt
-      - name: Install Chromium
-        working-directory: _ci_source
-        run: python -m playwright install --with-deps chromium
+      - name: Set up a dedicated Chrome for Testing browser
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2.2.0
+        with:
+          chrome-version: stable
+          install-dependencies: true
+      - name: Expose selected Chrome binary to the CDP test
+        shell: bash
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          test -x "$CHROME_PATH"
+          sudo ln -sf "$CHROME_PATH" /usr/local/bin/chromium
+          chromium --version
       - name: Compile
         working-directory: _ci_source
         run: python -m compileall -q platforms ui tests
