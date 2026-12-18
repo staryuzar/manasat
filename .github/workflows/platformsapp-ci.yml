@@ -68,6 +68,7 @@ jobs:
         working-directory: _ci_source
         env:
           STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+          PYTHONPATH: "."
         run: python tests/live_tradingview_windows.py
       - name: Upload live TradingView screenshots and diagnostics
         if: always()
