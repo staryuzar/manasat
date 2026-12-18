@@ -37,6 +37,15 @@ jobs:
           python -c "import os,tarfile; tarfile.open(os.environ['PLATFORMS_ARCHIVE'],'r:xz').extractall(path='_ci_source')"
           if ($LASTEXITCODE -ne 0) { throw 'Source archive extraction failed.' }
           Write-Host "Verified and extracted PlatformsApp 0.1.8 ($($Bytes.Length) bytes, SHA-256 $Actual)."
+      - name: Apply Windows live-capture runner fix
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $Overlay = Join-Path $PWD 'ci_overlay/tests/live_tradingview_windows.py'
+          $Target = Join-Path $PWD '_ci_source/tests/live_tradingview_windows.py'
+          if (-not (Test-Path -LiteralPath $Overlay)) { throw 'Live capture test overlay is missing.' }
+          Copy-Item -LiteralPath $Overlay -Destination $Target -Force
+          Write-Host 'Applied Windows live-capture runner fix: no-sandbox for ephemeral runner, system network settings preserved, 180-second widget wait.'
       - name: Install Python dependencies
         working-directory: _ci_source
         run: python -m pip install -r requirements-test.txt
@@ -74,7 +83,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: platformsapp-0.1.8-live-capture-windows
+          name: platformsapp-0.1.9-live-capture-windows
           path: |
             _ci_source/data/live_capture/**
             _ci_source/data/visual_reader_status.json
