@@ -14,11 +14,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Assemble and verify PlatformsApp 0.1.7 source
+      - name: Assemble and verify PlatformsApp 0.1.8 source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $Parts = Get-ChildItem -LiteralPath 'source_bundle' -Filter 'PlatformsApp_0.1.7-alpha-ci-clean.tar.xz.part*.b64' -File | Sort-Object Name
+          $Parts = Get-ChildItem -LiteralPath 'source_bundle' -Filter 'PlatformsApp_0.1.8-alpha-ci-clean.tar.xz.part*.b64' -File | Sort-Object Name
           if ($Parts.Count -ne 12) { throw "Expected 12 source segments, found $($Parts.Count)." }
           $Builder = [System.Text.StringBuilder]::new()
           foreach ($Part in $Parts) {
@@ -27,16 +27,16 @@ jobs:
             [void]$Builder.Append($Segment)
           }
           $Bytes = [Convert]::FromBase64String($Builder.ToString())
-          $Archive = Join-Path $env:RUNNER_TEMP 'PlatformsApp_0.1.7-alpha-ci-clean.tar.xz'
+          $Archive = Join-Path $env:RUNNER_TEMP 'PlatformsApp_0.1.8-alpha-ci-clean.tar.xz'
           [System.IO.File]::WriteAllBytes($Archive, $Bytes)
           $Actual = (Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          $Expected = '5a03582f4bdc4aac26002f36d45762953194e9f0c0c9f88959009245cf44e2f1'
+          $Expected = '4c5baa13dff077652acb7df60749570c9fe33533ac1ba19b3e5ddb843ac4c2ec'
           if ($Actual -ne $Expected) { throw "Source archive SHA-256 mismatch: $Actual" }
           New-Item -ItemType Directory -Path '_ci_source' | Out-Null
           $env:PLATFORMS_ARCHIVE = $Archive
           python -c "import os,tarfile; tarfile.open(os.environ['PLATFORMS_ARCHIVE'],'r:xz').extractall(path='_ci_source')"
           if ($LASTEXITCODE -ne 0) { throw 'Source archive extraction failed.' }
-          Write-Host "Verified and extracted PlatformsApp 0.1.7 ($($Bytes.Length) bytes, SHA-256 $Actual)."
+          Write-Host "Verified and extracted PlatformsApp 0.1.8 ($($Bytes.Length) bytes, SHA-256 $Actual)."
       - name: Install Python dependencies
         working-directory: _ci_source
         run: python -m pip install -r requirements-test.txt
@@ -74,7 +74,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: platformsapp-0.1.7-live-capture-windows
+          name: platformsapp-0.1.8-live-capture-windows
           path: |
             _ci_source/data/live_capture/**
             _ci_source/data/visual_reader_status.json
