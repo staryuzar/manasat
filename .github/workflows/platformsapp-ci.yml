@@ -41,24 +41,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Push-Location '_ci_source'
-          try {
-            git apply '..\ci_overlay\patches\visual_reader_stability.patch'
-            if ($LASTEXITCODE -ne 0) { throw 'Failed to apply visual reader patch.' }
-          } finally { Pop-Location }
-          $ConfigPath = Join-Path $PWD '_ci_source\config\platforms.toml'
-          $Text = Get-Content -LiteralPath $ConfigPath -Raw
-          if ($Text -notmatch 'stability_sample_count') {
-            $NewLines = @(
-              'persist_min_value_delta = 0.004',
-              'stability_sample_count = 3',
-              'stability_max_angle_spread_deg = 1.8',
-              'stability_max_sample_gap_seconds = 8.0'
-            ) -join [Environment]::NewLine
-            $Text = $Text.Replace('persist_min_value_delta = 0.004', $NewLines)
-          }
-          $Text = $Text.Replace('version = "0.1.8-alpha"', 'version = "0.1.10-alpha"')
-          Set-Content -LiteralPath $ConfigPath -Value $Text -Encoding utf8
+          python ci_overlay/scripts/apply_reader_quality_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to apply visual reader quality overlay.' }
           Copy-Item 'ci_overlay/tests/test_visual_reader_stability.py' '_ci_source/tests/test_visual_reader_stability.py' -Force
           Copy-Item 'ci_overlay/tests/live_tradingview_windows.py' '_ci_source/tests/live_tradingview_windows.py' -Force
           Write-Host 'Applied contrast-based needle refinement, 3-sample stability gate, and real widget-to-SQLite-to-dashboard E2E test.'
