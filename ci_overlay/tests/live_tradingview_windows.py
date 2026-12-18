@@ -1,263 +1,227 @@
-"""Live Windows-only end-to-end test of the four real TradingView widgets.
-
-This starts the actual PlatformsApp Streamlit dashboard, loads it in an isolated
-headless Chrome instance exposed over CDP, and waits for four real TradingView
-frame origins plus non-empty rendered captures. No TradingView DOM is inspected.
-"""
 from __future__ import annotations
 
-import json
-import os
-import shutil
-import socket
-import subprocess
-import sys
-import tempfile
-import time
-import urllib.request
+import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
-from typing import Any
-
 from playwright.sync_api import sync_playwright
-
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from platforms.config import load_config  # noqa: E402
-from platforms.visual_reader import DashboardFrameCapture, now_iso  # noqa: E402
+sys.path.insert(0, str(ROOT)) if str(ROOT) not in sys.path else None
+from platforms.config import load_config, resolve_path
+from platforms.db import PlatformsDB
+from platforms.visual_calibrator import calibration_from_points
+from platforms.visual_reader import DashboardFrameCapture, now_iso
 
 
 def free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
 
 
-def wait_http(url: str, process: subprocess.Popen, timeout: float = 35.0) -> None:
-    deadline = time.monotonic() + timeout
-    last_error = "not attempted"
-    while time.monotonic() < deadline:
+def wait_for(url: str, process: subprocess.Popen, timeout: float = 35) -> None:
+    until = time.monotonic() + timeout
+    last = ""
+    while time.monotonic() < until:
         if process.poll() is not None:
-            raise RuntimeError(f"Streamlit exited early with code {process.returncode}")
+            raise RuntimeError(f"Process exited: {process.returncode}; {last}")
         try:
-            with urllib.request.urlopen(url, timeout=2) as response:
-                if response.status == 200:
+            with urllib.request.urlopen(url, timeout=2) as r:
+                if r.status == 200:
                     return
-        except Exception as exc:
-            last_error = repr(exc)
-        time.sleep(0.35)
-    raise TimeoutError(f"Streamlit did not return HTTP 200: {last_error}")
+        except Exception as e:
+            last = repr(e)
+        time.sleep(.25)
+    raise TimeoutError(f"Service not ready: {url}; {last}")
 
 
-def wait_cdp(endpoint: str, process: subprocess.Popen, timeout: float = 30.0) -> None:
-    deadline = time.monotonic() + timeout
-    last_error = "not attempted"
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise RuntimeError(f"Chromium exited early with code {process.returncode}")
-        try:
-            with urllib.request.urlopen(endpoint + "/json/version", timeout=1):
-                return
-        except Exception as exc:
-            last_error = repr(exc)
-        time.sleep(0.2)
-    raise TimeoutError(f"Chromium CDP endpoint did not start: {last_error}")
+def read_json(path: Path) -> dict[str, Any]:
+    try:
+        obj = json.loads(path.read_text(encoding="utf-8"))
+        return obj if isinstance(obj, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def fit_ci_calibration(path: Path) -> tuple[dict[str, Any], dict[str, float]]:
+    im = cv2.imread(str(path))
+    if im is None:
+        raise RuntimeError(f"Unreadable capture: {path}")
+    h, w = im.shape[:2]
+    hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
+    hue, sat, val = cv2.split(hsv)
+    red = ((hue < 12) | (hue > 170)) & (sat > 100) & (val > 80)
+    blue = (hue > 90) & (hue < 135) & (sat > 100) & (val > 80)
+    yy, xx = np.where((red | blue) & (np.indices((h, w))[0] > h*.20) & (np.indices((h, w))[0] < h*.63))
+    if len(xx) < 500:
+        raise RuntimeError(f"Too few arc pixels: {len(xx)}")
+    x, y = xx.astype(float), yy.astype(float)
+    co = np.linalg.lstsq(np.column_stack((x, y, np.ones_like(x))), -(x*x+y*y), rcond=None)[0]
+    cx, cy = -co[0]/2, -co[1]/2
+    r2 = (co[0]**2+co[1]**2)/4-co[2]
+    if r2 <= 0:
+        raise RuntimeError("Invalid scale-arc fit")
+    radius = float(np.sqrt(r2))
+    residual = float(np.std(np.hypot(x-cx, y-cy)-radius))
+    if not (.35*w <= cx <= .65*w and .40*h <= cy <= .72*h and residual <= 4.5):
+        raise RuntimeError(f"Implausible per-frame dial fit: center=({cx:.1f},{cy:.1f}), residual={residual:.2f}")
+    cal = calibration_from_points(w, h, (cx, cy), (cx-radius, cy), (cx+radius, cy))
+    cal["calibration_method"] = "CI_TEST_ONLY_ARC_FIT_NOT_PRODUCTION_CALIBRATION"
+    return cal, {"center_x":round(cx,2), "center_y":round(cy,2), "arc_radius":round(radius,2), "residual_std_px":round(residual,3)}
+
+
+def needle_arc_category(path: Path, angle: float, geom: dict[str, float]) -> str:
+    im = cv2.imread(str(path))
+    if im is None:
+        return "UNKNOWN"
+    hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
+    r = geom["arc_radius"]*.96
+    x = int(round(geom["center_x"]+r*np.cos(np.deg2rad(angle))))
+    y = int(round(geom["center_y"]-r*np.sin(np.deg2rad(angle))))
+    p = hsv[max(0,y-3):y+4, max(0,x-3):x+4]
+    if p.size == 0:
+        return "UNKNOWN"
+    hh, ss, vv = p[:,:,0].ravel(), p[:,:,1].ravel(), p[:,:,2].ravel()
+    if np.count_nonzero((((hh<12)|(hh>170))&(ss>100)&(vv>80))) >= 4:
+        return "SELL"
+    if np.count_nonzero(((hh>90)&(hh<135)&(ss>100)&(vv>80))) >= 4:
+        return "BUY"
+    return "NEUTRAL" if float(np.median(ss)) < 65 else "UNKNOWN"
 
 
 def main() -> int:
     cfg = load_config()
-    port = int(cfg["app"].get("ui_port", 8765))
-    ui_url = f"http://127.0.0.1:{port}"
-    cdp_port = free_port()
-    endpoint = f"http://127.0.0.1:{cdp_port}"
-    frame_keys = [item["key"] for item in cfg["timeframes"]]
-    output_dir = ROOT / "data" / "live_capture"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for key in frame_keys:
-        (output_dir / f"{key}_latest.png").unlink(missing_ok=True)
-
-    ui_log = (output_dir / "streamlit.log").open("w", encoding="utf-8", errors="replace")
-    chrome_log = (output_dir / "chromium.log").open("w", encoding="utf-8", errors="replace")
-    ui_env = os.environ.copy()
-    ui_env["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
-    ui_env["PYTHONPATH"] = str(ROOT) + os.pathsep + ui_env.get("PYTHONPATH", "")
-
-    ui_process: subprocess.Popen | None = None
-    chrome_process: subprocess.Popen | None = None
-    capture: DashboardFrameCapture | None = None
-    profile_dir: Path | None = None
-    result: dict[str, Any] = {
-        "test": "live_tradingview_windows_capture",
-        "started_at": now_iso(),
-        "dashboard_url": ui_url,
-        "frames_expected": frame_keys,
-        "status": "STARTING",
-    }
+    keys = [f["key"] for f in cfg["timeframes"]]
+    frames = {f["key"]: f for f in cfg["timeframes"]}
+    port, cdp = int(cfg["app"]["ui_port"]), free_port()
+    ui_url, cdp_url = f"http://127.0.0.1:{port}", f"http://127.0.0.1:{cdp}"
+    out = ROOT/"data"/"live_capture"
+    captures = resolve_path(cfg, cfg["visual_reader"].get("capture_dir", "data/visual_reader/captures"))
+    out.mkdir(parents=True, exist_ok=True); captures.mkdir(parents=True, exist_ok=True)
+    status_path = resolve_path(cfg, cfg["visual_reader"].get("status_path", "data/visual_reader_status.json"))
+    db_path = resolve_path(cfg, cfg["storage"]["database_path"])
+    for p in (db_path, Path(str(db_path)+"-wal"), Path(str(db_path)+"-shm"), status_path):
+        p.unlink(missing_ok=True)
+    for k in keys:
+        (out/f"{k}_latest.png").unlink(missing_ok=True)
+        (captures/f"{k}_latest.png").unlink(missing_ok=True)
+    config_path = ROOT/"config"/"platforms.toml"
+    cal_path = ROOT/"config"/"gauge_calibration.json"
+    original_cfg = config_path.read_text(encoding="utf-8")
+    original_cal = cal_path.read_text(encoding="utf-8") if cal_path.exists() else "{}"
+    stop_path = ROOT/"data"/"stop_visual_reader.request"
+    processes: list[subprocess.Popen] = []
+    capture = None
+    profile = None
+    log_files = []
+    result: dict[str, Any] = {"test":"real_tradingview_to_needle_to_database_and_dashboard", "started_at":now_iso(), "production_calibration_used":False}
+    env = os.environ.copy(); env["PYTHONPATH"] = str(ROOT); env["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
     try:
-        ui_process = subprocess.Popen(
-            [sys.executable, "-m", "streamlit", "run", "ui/dashboard.py",
-             "--server.address", "127.0.0.1", "--server.port", str(port),
-             "--server.headless", "true", "--browser.gatherUsageStats", "false"],
-            cwd=str(ROOT), env=ui_env, stdout=ui_log, stderr=subprocess.STDOUT,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        wait_http(ui_url, ui_process)
-
-        with sync_playwright() as playwright:
-            chromium_exe = Path(playwright.chromium.executable_path)
-        profile_dir = Path(tempfile.mkdtemp(prefix="platforms-live-chrome-profile-"))
-        chrome_args = [
-            str(chromium_exe), "--headless=new", "--disable-gpu", "--disable-extensions",
-            "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
-            "--disable-backgrounding-occluded-windows", "--remote-allow-origins=*",
-            "--remote-debugging-address=127.0.0.1",
-            f"--remote-debugging-port={cdp_port}", f"--user-data-dir={profile_dir}",
-            "--no-first-run", "--no-default-browser-check", ui_url,
-        ]
-        # Test-only switch for the ephemeral GitHub-hosted Windows runner.
-        # It does not alter the normal desktop Chrome/Edge launcher.
-        if os.name == "nt":
-            chrome_args.insert(1, "--no-sandbox")
-        chrome_process = subprocess.Popen(
-            chrome_args, stdout=chrome_log, stderr=subprocess.STDOUT,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        wait_cdp(endpoint, chrome_process)
-
-        capture = DashboardFrameCapture(endpoint, ui_url, frame_keys, require_tradingview_origin=True)
-        capture.connect()
-        pages = [page for context in capture.browser.contexts for page in context.pages]
-        if not pages:
-            raise RuntimeError("CDP browser exposed no dashboard tab")
-        page = next((p for p in pages if p.url.startswith(ui_url)), pages[0])
-        if not page.url.startswith(ui_url):
-            page.goto(ui_url, wait_until="domcontentloaded", timeout=30000)
-
-        deadline = time.monotonic() + 180.0
-        last_capture: dict[str, Any] = {}
-        while time.monotonic() < deadline:
-            if ui_process.poll() is not None:
-                raise RuntimeError(f"Streamlit exited during capture: {ui_process.returncode}")
-            if chrome_process.poll() is not None:
-                raise RuntimeError(f"Chromium exited during capture: {chrome_process.returncode}")
-            last_capture = capture.capture(output_dir)
-            result["last_capture"] = last_capture
-            result["last_poll_at"] = now_iso()
-            if last_capture.get("status") == "CAPTURED_ALL":
-                break
-            time.sleep(2.5)
-        else:
-            raise TimeoutError("Timed out waiting for all four real TradingView iframes to load and render.")
-
-        frames = last_capture.get("frames", {})
-        for key in frame_keys:
-            frame = frames.get(key, {})
-            if frame.get("status") != "CAPTURED":
-                raise AssertionError(f"Frame {key} was not captured: {frame}")
-            if not frame.get("provider_origin_verified"):
-                raise AssertionError(f"Frame {key} did not resolve to a TradingView origin.")
-            if int(frame.get("image_bytes", 0)) < 1000:
-                raise AssertionError(f"Frame {key} screenshot is unexpectedly small: {frame}")
-        # Verify the needle/gauge region is no longer in its initial animation state.
-        # Keep a short series of real screenshots so we can inspect stability rather
-        # than treating the first non-empty iframe render as a settled reading.
-        settling: dict[str, list[dict[str, Any]]] = {key: [] for key in frame_keys}
-        previous_gray: dict[str, Any] = {}
-        stable_cycles = 0
-        for sample_index in range(8):
-            if sample_index == 0:
-                time.sleep(8.0)  # let TradingView finish its initial gauge animation
-            else:
-                time.sleep(2.0)
-            sample = capture.capture(output_dir)
-            if sample.get("status") != "CAPTURED_ALL":
-                raise RuntimeError(f"TradingView widget became incomplete during settling check: {sample}")
-            all_stable = True
-            for key in frame_keys:
-                source = output_dir / f"{key}_latest.png"
-                sample_path = output_dir / f"{key}_settle_{sample_index + 1:02d}.png"
-                shutil.copy2(source, sample_path)
-                image = cv2.imread(str(source), cv2.IMREAD_GRAYSCALE)
-                if image is None:
-                    raise RuntimeError(f"Cannot reopen settling sample for {key}.")
-                height, width = image.shape[:2]
-                # Compare only the dial body (arc + pointer), not changing labels,
-                # TradingView branding, or page controls.
-                roi = image[int(height * 0.20):int(height * 0.68),
-                            int(width * 0.12):int(width * 0.88)]
-                change_ratio = None
-                if key in previous_gray:
-                    diff = cv2.absdiff(previous_gray[key], roi)
-                    changed = cv2.threshold(diff, 20, 255, cv2.THRESH_BINARY)[1]
-                    change_ratio = float(np.count_nonzero(changed)) / float(changed.size)
-                previous_gray[key] = roi.copy()
-                settling[key].append({
-                    "sample": sample_index + 1,
-                    "sha256": sample["frames"][key].get("image_sha256"),
-                    "dial_roi_change_ratio": change_ratio,
-                    "image": sample_path.name,
-                })
-                if change_ratio is None or change_ratio > 0.003:
-                    all_stable = False
-            stable_cycles = stable_cycles + 1 if all_stable else 0
-            if stable_cycles >= 2:
-                break
-        if stable_cycles < 2:
-            result["settling_samples"] = settling
-            raise TimeoutError("TradingView dial regions did not remain stable across two consecutive samples.")
-        result["settling_samples"] = settling
-        result["settling_validation"] = {
-            "status": "DIAL_REGIONS_STABLE",
-            "required_consecutive_stable_cycles": 2,
-            "max_changed_pixel_ratio": 0.003,
-        }
-        result["status"] = "LIVE_TRADINGVIEW_CAPTURE_PASSED"
-        result["frames"] = frames
-        result["finished_at"] = now_iso()
-        (output_dir / "live_tradingview_result.json").write_text(
-            json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0
+        logs = {}
+        for name in ("streamlit", "chromium", "reader"):
+            f = (out/f"{name}.log").open("w", encoding="utf-8", errors="replace")
+            logs[name] = f; log_files.append(f)
+        ui = subprocess.Popen([sys.executable,"-m","streamlit","run","ui/dashboard.py","--server.address","127.0.0.1","--server.port",str(port),"--server.headless","true"], cwd=ROOT, env=env, stdout=logs["streamlit"], stderr=subprocess.STDOUT, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)); processes.append(ui)
+        wait_for(ui_url, ui)
+        with sync_playwright() as pw:
+            exe = Path(pw.chromium.executable_path)
+        profile = Path(tempfile.mkdtemp(prefix="platforms-live-ci-"))
+        args = [str(exe),"--headless=new","--disable-gpu","--disable-extensions","--disable-background-timer-throttling","--disable-renderer-backgrounding","--remote-allow-origins=*","--remote-debugging-address=127.0.0.1",f"--remote-debugging-port={cdp}",f"--user-data-dir={profile}","--no-first-run",ui_url]
+        if os.name == "nt": args.insert(1,"--no-sandbox")
+        chrome = subprocess.Popen(args, stdout=logs["chromium"], stderr=subprocess.STDOUT, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)); processes.append(chrome)
+        wait_for(cdp_url+"/json/version", chrome, 30)
+        capture = DashboardFrameCapture(cdp_url, ui_url, keys, require_tradingview_origin=True); capture.connect()
+        pages = [p for c in capture.browser.contexts for p in c.pages]
+        page = next((p for p in pages if p.url.startswith(ui_url)), pages[0] if pages else None)
+        if page is None: raise RuntimeError("No dashboard browser tab via CDP")
+        if not page.url.startswith(ui_url): page.goto(ui_url, wait_until="domcontentloaded", timeout=30000)
+        until = time.monotonic()+180
+        shot = {}
+        while time.monotonic() < until:
+            if ui.poll() is not None or chrome.poll() is not None: raise RuntimeError("Dashboard or Chrome exited")
+            shot = capture.capture(out)
+            if shot.get("status")=="CAPTURED_ALL": break
+            time.sleep(2)
+        else: raise TimeoutError(f"TradingView widgets not all rendered: {shot}")
+        calibrations, geometries = {}, {}
+        for key in keys:
+            item = shot["frames"][key]
+            if item.get("provider_origin_verified") is not True: raise AssertionError(f"TradingView origin not verified for {key}")
+            urls = [urllib.parse.unquote(u) for u in item.get("provider_frame_urls",[])]
+            if not any(f'"interval":"{frames[key]["widget_interval"]}"' in u for u in urls): raise AssertionError(f"Wrong widget interval for {key}: {urls}")
+            calibrations[key], geometries[key] = fit_ci_calibration(Path(item["image_path"]))
+        cal_path.write_text(json.dumps(calibrations,ensure_ascii=False,indent=2),encoding="utf-8")
+        (out/"ci_test_calibration.json").write_text(json.dumps(calibrations,ensure_ascii=False,indent=2),encoding="utf-8")
+        new_cfg, n = re.subn(r'(?m)^cdp_endpoint\s*=\s*"[^"]+"$', f'cdp_endpoint = "{cdp_url}"', original_cfg)
+        if n != 1: raise RuntimeError("Unable to set temporary CDP endpoint in TOML")
+        config_path.write_text(new_cfg,encoding="utf-8")
+        stop_path.unlink(missing_ok=True)
+        reader = subprocess.Popen([sys.executable,"-m","platforms.visual_reader"],cwd=ROOT,env=env,stdout=logs["reader"],stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)); processes.append(reader)
+        db = PlatformsDB(db_path)
+        until = time.monotonic()+90
+        accepted = {}
+        while time.monotonic()<until:
+            if reader.poll() is not None: raise RuntimeError(f"Visual reader exited: {reader.returncode}")
+            payload = read_json(status_path); fs = payload.get("frames",{})
+            ready = True
+            for key in keys:
+                item = fs.get(key,{})
+                if not (item.get("status")=="VISUAL_ESTIMATE" and item.get("value") is not None and item.get("stability_status")=="STABLE" and int(item.get("stability_samples",0))>=3 and float(item.get("confidence",0))>=.62 and item.get("provider_origin_verified") is True):
+                    ready=False; break
+                row = db.latest_reading(key)
+                if not row or row.get("timeframe")!=key or abs(float(row["value"])-float(item["value"]))>.0002:
+                    ready=False; break
+            if ready: accepted=fs; break
+            time.sleep(1)
+        if not accepted:
+            result["last_status"]=read_json(status_path)
+            raise TimeoutError("Four frames did not reach stable visual estimates reconciled with SQLite")
+        readings={}
+        for key in keys:
+            item, row = accepted[key], db.latest_reading(key)
+            stored = json.loads(row.get("payload_json", "{}"))
+            if stored.get("reading_kind")!="VISUAL_ESTIMATE_NOT_OFFICIAL_TRADINGVIEW_VALUE": raise AssertionError(f"{key} DB semantics not marked visual-only")
+            category=needle_arc_category(Path(item["image_path"]),float(item["angle_deg"]),geometries[key]); value=float(item["value"])
+            if category=="SELL" and value>=0: raise AssertionError(f"{key}: red arc conflicts with {value}")
+            if category=="BUY" and value<=0: raise AssertionError(f"{key}: blue arc conflicts with {value}")
+            if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
+            readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image":item["image_path"]}
+        page.get_by_role("button",name="تحديث اللوحة الآن").click(timeout=20000)
+        page.get_by_role("tab",name="نظرة عامة").click(timeout=20000); page.wait_for_timeout(1500)
+        body=page.locator("body").inner_text(timeout=10000)
+        for key in keys:
+            text_value=f'{float(accepted[key]["value"]):+.4f}'
+            if text_value not in body: raise AssertionError(f"Dashboard did not show {key}={text_value}")
+        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":shot["frames"],"visual_readings":readings,"dashboard_values_rendered":True,"test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
+        print(json.dumps(result,ensure_ascii=False,indent=2)); return 0
     except Exception as exc:
-        result["status"] = "LIVE_TRADINGVIEW_CAPTURE_FAILED"
-        result["error"] = f"{type(exc).__name__}: {exc}"
-        result["finished_at"] = now_iso()
-        result["streamlit_log_tail"] = _tail(output_dir / "streamlit.log")
-        result["chromium_log_tail"] = _tail(output_dir / "chromium.log")
-        (output_dir / "live_tradingview_result.json").write_text(
-            json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 1
+        result.update({"status":"FAILED","error":f"{type(exc).__name__}: {exc}","finished_at":now_iso()})
+        for name in ("streamlit","chromium","reader"):
+            try: result[name+"_log_tail"]=(out/f"{name}.log").read_text(encoding="utf-8",errors="replace")[-4000:]
+            except OSError: pass
+        result["last_status"]=read_json(status_path)
+        print(json.dumps(result,ensure_ascii=False,indent=2)); return 1
     finally:
-        if capture is not None:
-            capture.close()
-        for process in (chrome_process, ui_process):
-            if process is not None and process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=6)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=5)
-        ui_log.close()
-        chrome_log.close()
-        if profile_dir is not None:
-            shutil.rmtree(profile_dir, ignore_errors=True)
-
-
-def _tail(path: Path, limit: int = 6000) -> str:
-    try:
-        return path.read_text(encoding="utf-8", errors="replace")[-limit:]
-    except OSError:
-        return ""
+        if 'reader' in locals() and reader.poll() is None:
+            stop_path.write_text("stop",encoding="utf-8")
+            try: reader.wait(timeout=8)
+            except subprocess.TimeoutExpired: reader.terminate()
+        if capture is not None: capture.close()
+        for p in reversed(processes):
+            if p.poll() is None:
+                p.terminate()
+                try: p.wait(timeout=5)
+                except subprocess.TimeoutExpired: p.kill()
+        config_path.write_text(original_cfg,encoding="utf-8")
+        cal_path.write_text(original_cal,encoding="utf-8")
+        stop_path.unlink(missing_ok=True)
+        for f in log_files: f.close()
+        if profile is not None: shutil.rmtree(profile,ignore_errors=True)
+        (out/"live_tradingview_result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
 
 
 if __name__ == "__main__":

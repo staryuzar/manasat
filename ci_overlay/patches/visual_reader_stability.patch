@@ -1,0 +1,210 @@
+--- a/platforms/visual_reader.py
++++ b/platforms/visual_reader.py
+@@ -42,4 +42,146 @@
+     except (OSError, json.JSONDecodeError):
+         return {}
++
++
++def stabilize_needle_estimate(
++    history: list[dict[str, float]],
++    reading: dict[str, Any],
++    *,
++    sample_count: int = 3,
++    max_angle_spread_deg: float = 1.8,
++    max_sample_gap_seconds: float = 8.0,
++    now_monotonic: float | None = None,
++) -> tuple[list[dict[str, float]], dict[str, Any]]:
++    """Publish a visual estimate only after consecutive captures agree.
++
++    History is per timeframe. An uncertain reading or long sampling gap resets
++    it. The reported value/angle are medians of the accepted samples and the
++    reported confidence is the minimum in that group (conservative aggregation).
++    """
++    if reading.get("status") != "VISUAL_ESTIMATE":
++        return [], {**reading, "value": None}
++    try:
++        angle = float(reading["angle_deg"])
++        value = float(reading["value"])
++        confidence = float(reading["confidence"])
++    except (KeyError, TypeError, ValueError):
++        return [], {"status": "INVALID_VISUAL_ESTIMATE", "value": None, "confidence": 0.0}
++    if not all(math.isfinite(item) for item in (angle, value, confidence)):
++        return [], {"status": "INVALID_VISUAL_ESTIMATE", "value": None, "confidence": 0.0}
++
++    current_time = time.monotonic() if now_monotonic is None else float(now_monotonic)
++    samples = list(history)
++    if samples and current_time - float(samples[-1]["sample_time"]) > max_sample_gap_seconds:
++        samples.clear()
++    samples.append({
++        "angle_deg": angle,
++        "value": value,
++        "confidence": confidence,
++        "sample_time": current_time,
++    })
++    samples = samples[-max(2, int(sample_count)):]
++    spread = max(item["angle_deg"] for item in samples) - min(item["angle_deg"] for item in samples)
++    if len(samples) < max(2, int(sample_count)) or spread > max_angle_spread_deg:
++        return samples, {
++            **reading,
++            "status": "NEEDLE_STABILIZING",
++            "value": None,
++            "stability_samples": len(samples),
++            "required_stability_samples": max(2, int(sample_count)),
++            "angle_spread_deg": round(spread, 3),
++        }
++
++    median_angle = float(np.median([item["angle_deg"] for item in samples]))
++    median_value = float(np.median([item["value"] for item in samples]))
++    conservative_confidence = min(item["confidence"] for item in samples)
++    return samples, {
++        **reading,
++        "status": "VISUAL_ESTIMATE",
++        "value": round(median_value, 4),
++        "angle_deg": round(median_angle, 2),
++        "confidence": round(conservative_confidence, 3),
++        "stability_samples": len(samples),
++        "required_stability_samples": max(2, int(sample_count)),
++        "angle_spread_deg": round(spread, 3),
++        "stability_status": "STABLE",
++    }
++
++
++def _contrast_refined_needle_angle(
++    gray: np.ndarray,
++    center_x: float,
++    center_y: float,
++    approximate_angle: float,
++    expected_tip_radius: float,
++) -> float | None:
++    """Estimate pointer axis from its contrast against local gauge background.
++
++    Uses the middle 30–63% of the detected needle length, excluding the hub
++    and pointed tip. A robust weighted median is calculated in four radial
++    bands; three supported bands are required. This works for both light and
++    dark needle themes and deliberately returns None when contrast is weak.
++    """
++    if expected_tip_radius <= 20:
++        return None
++    height, width = gray.shape[:2]
++    yy, xx = np.indices((height, width))
++    dx = xx.astype(np.float32) - float(center_x)
++    dy = float(center_y) - yy.astype(np.float32)
++    radial = np.hypot(dx, dy)
++    pixel_angles = np.degrees(np.arctan2(dy, dx))
++    angular_delta = (pixel_angles - float(approximate_angle) + 180.0) % 360.0 - 180.0
++
++    r_low = max(10.0, float(expected_tip_radius) * 0.30)
++    r_high = float(expected_tip_radius) * 0.63
++    if r_high <= r_low + 8.0:
++        return None
++
++    background_mask = (
++        (radial >= r_low)
++        & (radial <= r_high)
++        & (np.abs(angular_delta) >= 10.0)
++        & (np.abs(angular_delta) <= 18.0)
++    )
++    background_pixels = gray[background_mask]
++    if background_pixels.size < 20:
++        return None
++    background_level = float(np.median(background_pixels))
++    needle_is_bright = background_level < 127.0
++
++    needle_mask = (
++        (radial >= r_low)
++        & (radial <= r_high)
++        & (np.abs(angular_delta) <= 9.0)
++    )
++    if needle_is_bright:
++        needle_mask &= gray >= max(130.0, background_level + 55.0)
++    else:
++        needle_mask &= gray <= min(125.0, background_level - 55.0)
++
++    band_limits = ((0.30, 0.39), (0.39, 0.48), (0.48, 0.56), (0.56, 0.63))
++    band_angles: list[float] = []
++    for low_fraction, high_fraction in band_limits:
++        selected = (
++            (radial >= float(expected_tip_radius) * low_fraction)
++            & (radial < float(expected_tip_radius) * high_fraction)
++            & needle_mask
++        )
++        if int(np.count_nonzero(selected)) < 4:
++            continue
++        deltas = (pixel_angles[selected] - float(approximate_angle) + 180.0) % 360.0 - 180.0
++        values = float(approximate_angle) + deltas
++        weights = np.abs(gray[selected].astype(np.float32) - background_level)
++        order = np.argsort(values)
++        values = values[order]
++        weights = weights[order]
++        cumulative = np.cumsum(weights)
++        if cumulative.size == 0 or cumulative[-1] <= 0:
++            continue
++        median_index = int(np.searchsorted(cumulative, cumulative[-1] / 2.0, side="left"))
++        band_angles.append(float(values[min(median_index, values.size - 1)]))
++
++    if len(band_angles) < 3:
++        return None
++    return float(np.mean(band_angles))
+ 
+ 
+@@ -111,2 +253,2 @@
+-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+-    gray = cv2.GaussianBlur(gray, (5, 5), 0)
++    gray_raw = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
++    gray = cv2.GaussianBlur(gray_raw, (5, 5), 0)
+@@ -222,3 +364,13 @@
+     if abs(refined_angle - approximate_angle) > max_spread:
+         return {"status": "AMBIGUOUS_NEEDLE", "value": None, "confidence": 0.0, "pixel_support": int(points_x.size)}
++    # Refine from the needle body itself, not from every edge in the widget.
++    # TradingView renders the pointer as a bright wedge on dark theme and a
++    # dark wedge on light theme. Measuring the contrast-weighted angular
++    # median in four radial bands reduces bias from the broad pivot and tip.
++    contrast_angle = _contrast_refined_needle_angle(
++        gray_raw, center_x, center_y, approximate_angle, expected_tip_radius
++    )
++    estimated_angle = refined_angle
++    if contrast_angle is not None and abs(contrast_angle - approximate_angle) <= max_spread:
++        estimated_angle = contrast_angle
+-    estimated_fraction = (refined_angle - start_angle) / span
++    estimated_fraction = (estimated_angle - start_angle) / span
+@@ -449,2 +600,6 @@
+     reader: DashboardFrameCapture | None = None
+     previous_signature: str | None = None
++    stability_history: dict[str, list[dict[str, float]]] = {key: [] for key in frame_keys}
++    stability_sample_count = max(2, int(vr_cfg.get("stability_sample_count", 3)))
++    stability_max_angle_spread = float(vr_cfg.get("stability_max_angle_spread_deg", 1.8))
++    stability_max_sample_gap = float(vr_cfg.get("stability_max_sample_gap_seconds", 8.0))
+@@ -467,5 +622,12 @@
+                         capture_item = captured.get("frames", {}).get(key, {})
+                         if capture_item.get("status") != "CAPTURED":
+-                            frame_status[key] = {"status": capture_item.get("status", "CAPTURE_MISSING")}
++                            stability_history[key] = []
++                            frame_status[key] = {"status": capture_item.get("status", "CAPTURE_MISSING"), "value": None}
+                             continue
+-                        result = detect_needle_position(Path(capture_item["image_path"]), calibration.get(key, {}))
++                        raw_result = detect_needle_position(Path(capture_item["image_path"]), calibration.get(key, {}))
++                        stability_history[key], result = stabilize_needle_estimate(
++                            stability_history[key], raw_result,
++                            sample_count=stability_sample_count,
++                            max_angle_spread_deg=stability_max_angle_spread,
++                            max_sample_gap_seconds=stability_max_sample_gap,
++                        )
+@@ -498,1 +660,1 @@
+-                                    "source_timestamp": None,
++                                    "source_timestamp": capture_item.get("captured_at") or captured.get("captured_at"),
+@@ -509,1 +671,2 @@
+-                    frame_status = {key: {"status": "WAITING_FOR_WIDGETS"} for key in frame_keys}
++                    stability_history = {key: [] for key in frame_keys}
++                    frame_status = {key: {"status": "WAITING_FOR_WIDGETS", "value": None} for key in frame_keys}
+@@ -518,2 +681,7 @@
+                     "capture_method": captured.get("capture_method"),
+                     "frames": frame_status,
++                    "stability_policy": {
++                        "required_samples": stability_sample_count,
++                        "max_angle_spread_deg": stability_max_angle_spread,
++                        "max_sample_gap_seconds": stability_max_sample_gap,
++                    },
+@@ -543,2 +711,3 @@
+                     reader.close()
+                     reader = None
++                stability_history = {key: [] for key in frame_keys}
