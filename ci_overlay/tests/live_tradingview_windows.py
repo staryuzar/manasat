@@ -16,6 +16,9 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+
+import cv2
+import numpy as np
 from typing import Any
 
 from playwright.sync_api import sync_playwright
@@ -161,6 +164,59 @@ def main() -> int:
                 raise AssertionError(f"Frame {key} did not resolve to a TradingView origin.")
             if int(frame.get("image_bytes", 0)) < 1000:
                 raise AssertionError(f"Frame {key} screenshot is unexpectedly small: {frame}")
+        # Verify the needle/gauge region is no longer in its initial animation state.
+        # Keep a short series of real screenshots so we can inspect stability rather
+        # than treating the first non-empty iframe render as a settled reading.
+        settling: dict[str, list[dict[str, Any]]] = {key: [] for key in frame_keys}
+        previous_gray: dict[str, Any] = {}
+        stable_cycles = 0
+        for sample_index in range(8):
+            if sample_index == 0:
+                time.sleep(8.0)  # let TradingView finish its initial gauge animation
+            else:
+                time.sleep(2.0)
+            sample = capture.capture(output_dir)
+            if sample.get("status") != "CAPTURED_ALL":
+                raise RuntimeError(f"TradingView widget became incomplete during settling check: {sample}")
+            all_stable = True
+            for key in frame_keys:
+                source = output_dir / f"{key}_latest.png"
+                sample_path = output_dir / f"{key}_settle_{sample_index + 1:02d}.png"
+                shutil.copy2(source, sample_path)
+                image = cv2.imread(str(source), cv2.IMREAD_GRAYSCALE)
+                if image is None:
+                    raise RuntimeError(f"Cannot reopen settling sample for {key}.")
+                height, width = image.shape[:2]
+                # Compare only the dial body (arc + pointer), not changing labels,
+                # TradingView branding, or page controls.
+                roi = image[int(height * 0.20):int(height * 0.68),
+                            int(width * 0.12):int(width * 0.88)]
+                change_ratio = None
+                if key in previous_gray:
+                    diff = cv2.absdiff(previous_gray[key], roi)
+                    changed = cv2.threshold(diff, 20, 255, cv2.THRESH_BINARY)[1]
+                    change_ratio = float(np.count_nonzero(changed)) / float(changed.size)
+                previous_gray[key] = roi.copy()
+                settling[key].append({
+                    "sample": sample_index + 1,
+                    "sha256": sample["frames"][key].get("image_sha256"),
+                    "dial_roi_change_ratio": change_ratio,
+                    "image": sample_path.name,
+                })
+                if change_ratio is None or change_ratio > 0.003:
+                    all_stable = False
+            stable_cycles = stable_cycles + 1 if all_stable else 0
+            if stable_cycles >= 2:
+                break
+        if stable_cycles < 2:
+            result["settling_samples"] = settling
+            raise TimeoutError("TradingView dial regions did not remain stable across two consecutive samples.")
+        result["settling_samples"] = settling
+        result["settling_validation"] = {
+            "status": "DIAL_REGIONS_STABLE",
+            "required_consecutive_stable_cycles": 2,
+            "max_changed_pixel_ratio": 0.003,
+        }
         result["status"] = "LIVE_TRADINGVIEW_CAPTURE_PASSED"
         result["frames"] = frames
         result["finished_at"] = now_iso()

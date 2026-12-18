@@ -83,7 +83,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: platformsapp-0.1.9-live-capture-windows
+          name: platformsapp-0.1.9-settled-dials-windows
           path: |
             _ci_source/data/live_capture/**
             _ci_source/data/visual_reader_status.json
