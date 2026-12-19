@@ -245,7 +245,7 @@ def main() -> int:
         if retained_images:
             raise AssertionError(f"Temporary screenshots were retained on disk: {[str(p) for p in retained_images]}")
         live_images.clear()
-        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":{k:{name:value for name,value in shot["frames"][k].items() if name != "image_bytes"} for k in keys},"visual_readings":readings,"dashboard_values_rendered":True,"per_widget_tables_verified":True,"overview_values_verified":True,"image_retention":"TRANSIENT_MEMORY_ONLY; no PNG retained on disk","test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
+        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":{k:{name:value for name,value in shot["frames"][k].items() if name != "image_bytes"} for k in keys},"visual_readings":readings,"dashboard_values_rendered":True,"displayed_sqlite_values":displayed_values,"overview_sqlite_values":overview_values,"per_widget_tables_verified":True,"overview_values_verified":True,"image_retention":"TRANSIENT_MEMORY_ONLY; no PNG retained on disk","test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
         print(json.dumps(result,ensure_ascii=False,indent=2)); return 0
     except Exception as exc:
         result.update({"status":"FAILED","stage":stage,"error":f"{type(exc).__name__}: {exc}","traceback":traceback.format_exc(),"finished_at":now_iso()})
