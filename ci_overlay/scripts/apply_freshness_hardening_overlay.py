@@ -65,29 +65,12 @@ if "validate_visual_rating_consistency" not in e8:
         "from platforms.freshness import source_timestamp_is_fresh, validate_visual_rating_consistency\n",
         1,
     )
-old = '''            try:
-                fraction = float(payload["rating_sector_fraction"])
-                boundaries = [float(item) for item in payload["rating_boundary_fractions"]]
-            except (KeyError, TypeError, ValueError):
-                return False, "The visual sector position or boundary metadata is missing."
-            if not math.isfinite(fraction) or not 0.0 <= fraction <= 1.0:
-                return False, "The visual sector position is outside the normalized gauge arc."
-            expected_boundaries = [0.25, 0.45, 0.55, 0.75]
-            if len(boundaries) != 4 or any(
-                not math.isfinite(actual) or abs(actual - expected) > 1e-6
-                for actual, expected in zip(boundaries, expected_boundaries)
-            ):
-                return False, "The visual rating boundaries do not match the approved five-sector dial."
-            if min(abs(fraction - boundary) for boundary in boundaries) <= 0.0125:
-                return False, "The needle is inside the ambiguous rating-boundary guard."
-            expected_index = sum(fraction >= boundary for boundary in boundaries)
-            expected_rating = ("STRONG_SELL", "SELL", "NEUTRAL", "BUY", "STRONG_BUY")[expected_index]
-            if reading.get("rating") != expected_rating:
-                return False, "The stored rating conflicts with the needle's calibrated sector."
-            if abs(value - (-1.0 + 2.0 * fraction)) > 0.03:
-                return False, "The numeric needle value conflicts with the calibrated sector position."
+old = '''            if payload.get("rating_status") != "STABLE":
+                return False, "The five-sector color classification is unavailable or unstable."
 '''
-new = '''            sector_ok, sector_reason = validate_visual_rating_consistency(
+new = '''            if payload.get("rating_status") != "STABLE":
+                return False, "The five-sector color classification is unavailable or unstable."
+            sector_ok, sector_reason = validate_visual_rating_consistency(
                 value, reading.get("rating"), payload
             )
             if not sector_ok:
