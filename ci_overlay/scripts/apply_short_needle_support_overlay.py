@@ -32,11 +32,12 @@ replace_once(
     "use inner needle-tip threshold",
 )
 
-replace_once(
-    '"needle_radius_range_px": [round(radius_min, 2), round(radius_max, 2)], ',
-    '"needle_radius_range_px": [round(needle_tip_min_radius, 2), round(radius_max, 2)], ',
-    "publish effective needle radius diagnostics",
-)
+old_range = '"needle_radius_range_px": [round(radius_min, 2), round(radius_max, 2)], '
+new_range = '"needle_radius_range_px": [round(needle_tip_min_radius, 2), round(radius_max, 2)], '
+range_count = source.count(old_range)
+if range_count != 2:
+    raise RuntimeError(f"Expected two needle-radius diagnostic ranges, found {range_count}")
+source = source.replace(old_range, new_range)
 
 compile(source, str(reader_path), "exec")
 reader_path.write_text(source, encoding="utf-8")
