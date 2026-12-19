@@ -22,7 +22,7 @@ classifier = '''RATING_ORDER = ("STRONG_SELL", "SELL", "NEUTRAL", "BUY", "STRONG
 # Measured along the five colored sectors in the user's Platforms gauge artwork
 # (المنصات.docx, second reference dial image). These are normalized arc fractions,
 # not provider/API thresholds. The live widget color is used as a coarse sign guard.
-PLATFORMS_REFERENCE_SECTOR_FRACTIONS = (0.2025, 0.3975, 0.6225, 0.8025)
+PLATFORMS_REFERENCE_SECTOR_FRACTIONS = (0.25, 0.45, 0.55, 0.75)
 
 
 def _gauge_hsv_patch(
