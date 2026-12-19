@@ -12,7 +12,7 @@ class VisualNeedleStabilityTests(unittest.TestCase):
             "angle_deg": angle,
             "value": value,
             "confidence": confidence,
-            "reading_kind": "VISUAL_ESTIMATE_NOT_OFFICIAL_TRADINGVIEW_VALUE",
+            "reading_kind": "CALIBRATED_VISUAL_NEEDLE_POSITION",
         }
 
     def test_requires_three_consecutive_stable_samples(self):
