@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT)) if str(ROOT) not in sys.path else None
 from platforms.config import load_config, resolve_path
 from platforms.db import PlatformsDB
 from platforms.visual_calibrator import calibration_from_points
-from platforms.visual_reader import DashboardFrameCapture, now_iso
+from platforms.visual_reader import DashboardFrameCapture, classify_gauge_rating, now_iso
 
 
 def free_port() -> int:
@@ -202,7 +202,13 @@ def main() -> int:
             if category=="SELL" and value>=0: raise AssertionError(f"{key}: red arc conflicts with {value}")
             if category=="BUY" and value<=0: raise AssertionError(f"{key}: blue arc conflicts with {value}")
             if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
-            readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
+            image_array=cv2.imdecode(np.frombuffer(live_images[key],dtype=np.uint8),cv2.IMREAD_COLOR)
+            production_rating=classify_gauge_rating(image_array,calibrations[key],float(item["angle_deg"]))
+            if production_rating.get("rating_status")!="CLASSIFIED":
+                raise AssertionError(f"{key}: production five-sector classifier did not validate the live TradingView arc: {production_rating}")
+            if stored.get("rating")!=production_rating.get("rating"):
+                raise AssertionError(f"{key}: shared SQLite rating {stored.get('rating')} differs from production visual classification {production_rating}")
+            readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"rating":production_rating.get("rating"),"rating_status":production_rating.get("rating_status"),"rating_color_margin_lab":production_rating.get("rating_color_margin_lab"),"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
         stage = "verifying per-widget tables and overview values"
         def timestamp_age_seconds(stamp: str | None) -> float | None:
             if not stamp:
