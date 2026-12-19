@@ -142,6 +142,14 @@ if ($UiPortListeners) {
         throw "منفذ لوحة المنصات $UiPort مستخدم بواسطة $OwnerName خارج مجلد البرنامج. لم يتم إيقاف أي عملية خارجية."
     }
 }
+$RuntimeHeartbeatFile = Join-Path $DataDir 'runtime_heartbeat.json'
+$PreviousRuntimeCycleId = $null
+if (Test-Path $RuntimeHeartbeatFile) {
+    try {
+        $PreviousHeartbeat = Get-Content -LiteralPath $RuntimeHeartbeatFile -Raw | ConvertFrom-Json
+        $PreviousRuntimeCycleId = [string]$PreviousHeartbeat.cycle_id
+    } catch {}
+}
 $StartedProcesses = @()
 try {
 $Runtime = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.runtime') -WorkingDirectory $Root -PassThru -WindowStyle Minimized
@@ -156,21 +164,21 @@ $StartedProcesses += [pscustomobject]@{ Id = [int]$Runtime.Id; Kind = 'Runtime' 
 Set-Content -Path $RuntimePidFile -Value $Runtime.Id -Encoding ascii
 Start-Sleep -Seconds 2
 if ($Runtime.HasExited) { throw "انتهت عملية Runtime أثناء بدء التشغيل (ExitCode=$($Runtime.ExitCode))." }
-$RuntimeHeartbeatFile = Join-Path $DataDir 'runtime_heartbeat.json'
 $RuntimeReady = $false
 for ($Attempt = 0; $Attempt -lt 20; $Attempt++) {
     if ($Runtime.HasExited) { throw "توقفت عملية Runtime قبل إصدار نبضة التشغيل (ExitCode=$($Runtime.ExitCode))." }
     if (Test-Path $RuntimeHeartbeatFile) {
         try {
             $RuntimeHeartbeat = Get-Content -LiteralPath $RuntimeHeartbeatFile -Raw | ConvertFrom-Json
+            $HeartbeatCycleId = [string]$RuntimeHeartbeat.cycle_id
             $HeartbeatTime = [DateTimeOffset]::Parse([string]$RuntimeHeartbeat.heartbeat_at)
             $HeartbeatAge = ([DateTimeOffset]::UtcNow - $HeartbeatTime.ToUniversalTime()).TotalSeconds
-            if ($HeartbeatAge -ge -2 -and $HeartbeatAge -le 5) { $RuntimeReady = $true; break }
+            if ($HeartbeatCycleId -and $HeartbeatCycleId -ne $PreviousRuntimeCycleId -and $HeartbeatAge -ge -2 -and $HeartbeatAge -le 5) { $RuntimeReady = $true; break }
         } catch {}
     }
     Start-Sleep -Milliseconds 500
 }
-if (-not $RuntimeReady) { throw 'لم يصدر Runtime نبضة حديثة خلال 10 ثوانٍ.' }
+if (-not $RuntimeReady) { throw 'لم يصدر Runtime نبضة جديدة بعد بدء التشغيل خلال 10 ثوانٍ.' }
 ''',
     "runtime heartbeat readiness",
 )
@@ -187,24 +195,29 @@ replace_once(
 )
 replace_once(
     "$Reader = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.visual_reader') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\nSet-Content -Path $ReaderPidFile -Value $Reader.Id -Encoding ascii\n",
-    "$Reader = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.visual_reader') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\n$StartedProcesses += [pscustomobject]@{ Id = [int]$Reader.Id; Kind = 'VisualReader' }\nSet-Content -Path $ReaderPidFile -Value $Reader.Id -Encoding ascii\n",
+    "$ReaderStatusFile = Join-Path $DataDir 'visual_reader_status.json'\n$PreviousReaderUpdatedAt = $null\nif (Test-Path $ReaderStatusFile) {\n    try {\n        $PreviousReaderState = Get-Content -LiteralPath $ReaderStatusFile -Raw | ConvertFrom-Json\n        $PreviousReaderUpdatedAt = [string]$PreviousReaderState.updated_at\n    } catch {}\n}\n$Reader = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.visual_reader') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\n$StartedProcesses += [pscustomobject]@{ Id = [int]$Reader.Id; Kind = 'VisualReader' }\nSet-Content -Path $ReaderPidFile -Value $Reader.Id -Encoding ascii\n",
     "track visual reader process",
 )
 replace_once(
     "Start-Sleep -Seconds 2\nif ($Reader.HasExited) { throw \"قارئ الشوكة توقف أثناء بدء التشغيل (ExitCode=$($Reader.ExitCode)). راجع سجل القارئ.\" }\n",
     r'''Start-Sleep -Seconds 2
 if ($Reader.HasExited) { throw "قارئ الشوكة توقف أثناء بدء التشغيل (ExitCode=$($Reader.ExitCode)). راجع سجل القارئ." }
-$ReaderStatusFile = Join-Path $DataDir 'visual_reader_status.json'
 $ReaderReady = $false
 for ($Attempt = 0; $Attempt -lt 20; $Attempt++) {
     if ($Reader.HasExited) { throw "قارئ الشوكة توقف أثناء انتظار الحالة (ExitCode=$($Reader.ExitCode))." }
     if (Test-Path $ReaderStatusFile) {
-        $ReaderAge = ([DateTime]::UtcNow - (Get-Item -LiteralPath $ReaderStatusFile).LastWriteTimeUtc).TotalSeconds
-        if ($ReaderAge -ge -2 -and $ReaderAge -le 5) { $ReaderReady = $true; break }
+        try {
+            $ReaderState = Get-Content -LiteralPath $ReaderStatusFile -Raw | ConvertFrom-Json
+            $ReaderUpdatedAt = [string]$ReaderState.updated_at
+            if (-not $ReaderUpdatedAt) { $ReaderUpdatedAt = [string]$ReaderState.captured_at }
+            $ReaderTime = [DateTimeOffset]::Parse($ReaderUpdatedAt)
+            $ReaderAge = ([DateTimeOffset]::UtcNow - $ReaderTime.ToUniversalTime()).TotalSeconds
+            if ($ReaderUpdatedAt -and $ReaderUpdatedAt -ne $PreviousReaderUpdatedAt -and $ReaderAge -ge -2 -and $ReaderAge -le 5) { $ReaderReady = $true; break }
+        } catch {}
     }
     Start-Sleep -Milliseconds 500
 }
-if (-not $ReaderReady) { throw 'لم يحدّث قارئ الشوكة حالته خلال 10 ثوانٍ؛ راجع سجل القارئ.' }
+if (-not $ReaderReady) { throw 'لم ينشر قارئ الشوكة حالة جديدة بعد بدء التشغيل خلال 10 ثوانٍ؛ راجع سجل القارئ.' }
 ''',
     "visual reader live status readiness",
 )
