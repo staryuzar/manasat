@@ -162,6 +162,26 @@ runtime_path.write_text(runtime, encoding="utf-8")
 # Identify the exact current DB record in the UI status JSON.
 reader_path = SRC / "platforms" / "visual_reader.py"
 reader = reader_path.read_text(encoding="utf-8")
+if "source_timestamp_is_fresh" not in reader:
+    reader = reader.replace(
+        "from platforms.db import PlatformsDB\n",
+        "from platforms.db import PlatformsDB\nfrom platforms.freshness import source_timestamp_is_fresh\n",
+        1,
+    )
+old_reader_age = '''                            source_age = timestamp_age_seconds(source_stamp)
+                            freshness = "FRESH" if source_age is not None and source_age <= max_age else "STALE"
+'''
+new_reader_age = '''                            source_fresh, source_age, freshness_reason = source_timestamp_is_fresh(
+                                source_stamp, max_age
+                            )
+                            freshness = "FRESH" if source_fresh else "STALE"
+                            frame_status[key]["source_timestamp_fresh"] = source_fresh
+                            frame_status[key]["source_age_seconds"] = source_age
+                            frame_status[key]["freshness_reason"] = freshness_reason
+'''
+if reader.count(old_reader_age) != 1:
+    raise RuntimeError(f"Reader source timestamp validation anchor mismatch: {reader.count(old_reader_age)}")
+reader = reader.replace(old_reader_age, new_reader_age, 1)
 needle = "                            db.publish_reading(reading, history_min_value_delta=min_delta)\n"
 if "frame_status[key][\"reading_id\"] = reading[\"reading_id\"]" not in reader:
     if reader.count(needle) != 1:
