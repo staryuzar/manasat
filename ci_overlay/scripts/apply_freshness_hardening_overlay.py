@@ -314,8 +314,22 @@ timestamp_anchor = '''def timestamp_age_seconds(value: str | None) -> float | No
 timestamp_replacement = timestamp_anchor + '''MAX_READING_AGE_SECONDS = float(CFG.get("visual_reader", {}).get("max_capture_age_seconds", 12.0))
 
 
+def current_calibration_state() -> dict[str, Any]:
+    """Reload numeric calibration on every fragment refresh; never cache image data."""
+    return read_json(calibration_path)
+
+
+@st.fragment(run_every=max(1.0, float(CFG.get("visual_reader", {}).get("capture_interval_seconds", 2.0))))
+def render_calibration_health() -> None:
+    active = current_calibration_state()
+    count = sum(calibration_is_ready(active.get(key)) for key in FRAME_KEYS)
+    st.metric("معايرة الإطارات", f"{count} / 4")
+
+
 def frame_state_is_accepted(frame_key: str, state: dict[str, Any]) -> bool:
-    if not calibration_is_ready(calibration.get(frame_key)):
+    active_calibrations = current_calibration_state()
+    frame_calibration = active_calibrations.get(frame_key)
+    if not calibration_is_ready(frame_calibration):
         return False
     fresh, _age, _reason = source_timestamp_is_fresh(
         state.get("source_timestamp"), MAX_READING_AGE_SECONDS
@@ -325,7 +339,7 @@ def frame_state_is_accepted(frame_key: str, state: dict[str, Any]) -> bool:
         confidence = float(state.get("confidence", 0.0))
         samples = int(state.get("stability_samples", 0) or 0)
         required_samples = int(CFG.get("visual_reader", {}).get("stability_sample_count", 3))
-        minimum_confidence = float(calibration[frame_key].get("min_confidence", 0.62))
+        minimum_confidence = float(frame_calibration.get("min_confidence", 0.62))
     except (TypeError, ValueError):
         return False
     return bool(
@@ -342,7 +356,8 @@ def frame_state_is_accepted(frame_key: str, state: dict[str, Any]) -> bool:
 def current_db_reading(frame_key: str, row: dict[str, Any] | None) -> dict[str, Any] | None:
     if not row or row.get("timeframe") != frame_key:
         return None
-    if not calibration_is_ready(calibration.get(frame_key)):
+    active_calibrations = current_calibration_state()
+    if not calibration_is_ready(active_calibrations.get(frame_key)):
         return None
     if (
         row.get("provider") != "PlatformsVisualNeedleReader"
@@ -456,7 +471,7 @@ def render_frame_reading_table(frame_key: str, frame_label: str) -> None:
             status_text = "قراءة قديمة أو وقت مصدر غير صالح — أُخفي الرقم والتصنيف"
             if age is not None:
                 age_text = f"{int(max(0.0, age))} ثانية"
-        elif not calibration_is_ready(calibration.get(frame_key)):
+        elif not calibration_is_ready(current_calibration_state().get(frame_key)):
             status_text = "المعايرة غير صالحة أو غير مكتملة"
         elif state.get("provider_origin_verified") is not True:
             status_text = "مصدر TradingView غير مؤكد"
@@ -539,6 +554,22 @@ dashboard = dashboard.replace(old_capture, new_capture, 1)
 dashboard = dashboard.replace(
     "التقاط التشغيل اليومي يعمل في الذاكرة فقط ولا ينشئ أرشيف PNG.",
     "التقاط التشغيل اليومي يعمل في الذاكرة فقط ولا ينشئ أرشيف PNG. تُحجب القراءة تلقائيًا عند انتهاء نافذة الحداثة."
+)
+health_metric_old = 'health[2].metric("معايرة الإطارات", f"{ready_calibrations} / 4")'
+health_metric_new = "with health[2]:\n    render_calibration_health()"
+if dashboard.count(health_metric_old) != 1:
+    raise RuntimeError("Dynamic calibration health metric anchor mismatch")
+dashboard = dashboard.replace(health_metric_old, health_metric_new, 1)
+
+capture_metric_old = 'status_cols[2].metric("معايرات مكتملة", f"{ready_calibrations}/4")'
+capture_metric_new = "with status_cols[2]:\n    render_calibration_health()"
+if dashboard.count(capture_metric_old) != 1:
+    raise RuntimeError("Capture tab calibration metric anchor mismatch")
+dashboard = dashboard.replace(capture_metric_old, capture_metric_new, 1)
+
+dashboard = dashboard.replace(
+    "calibration_is_ready(calibration.get(key))",
+    "calibration_is_ready(current_calibration_state().get(key))",
 )
 dashboard_path.write_text(dashboard, encoding="utf-8")
 

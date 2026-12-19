@@ -106,6 +106,7 @@ jobs:
         env:
           STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
           PYTHONPATH: "."
+          PYTHONIOENCODING: "utf-8"
         run: python tests/live_tradingview_windows.py
       - name: Package and verify clean Windows release
         if: success()
