@@ -190,13 +190,24 @@ def main() -> int:
             if category=="BUY" and value<=0: raise AssertionError(f"{key}: blue arc conflicts with {value}")
             if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
             readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image":item["image_path"]}
-        page.get_by_role("button",name="تحديث اللوحة الآن").click(timeout=20000)
-        page.get_by_role("tab",name="نظرة عامة").click(timeout=20000); page.wait_for_timeout(1500)
-        body=page.locator("body").inner_text(timeout=10000)
+        page.get_by_role("tab",name="ملخصات TradingView").click(timeout=20000)
+        page.wait_for_timeout(2500)
+        widget_body=page.locator("body").inner_text(timeout=10000)
+        widget_tables=page.locator("table")
+        if widget_tables.count() < 4:
+            raise AssertionError(f"Expected 4 per-widget reading tables, found {widget_tables.count()}")
         for key in keys:
             text_value=f'{float(accepted[key]["value"]):+.4f}'
-            if text_value not in body: raise AssertionError(f"Dashboard did not show {key}={text_value}")
-        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":shot["frames"],"visual_readings":readings,"dashboard_values_rendered":True,"test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
+            if text_value not in widget_body:
+                raise AssertionError(f"Widget reading table did not show {key}={text_value}")
+        page.get_by_role("tab",name="نظرة عامة").click(timeout=20000)
+        page.wait_for_timeout(1000)
+        overview_body=page.locator("body").inner_text(timeout=10000)
+        for key in keys:
+            text_value=f'{float(accepted[key]["value"]):+.4f}'
+            if text_value not in overview_body:
+                raise AssertionError(f"Overview did not show {key}={text_value}")
+        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":shot["frames"],"visual_readings":readings,"dashboard_values_rendered":True,"per_widget_tables_verified":True,"overview_values_verified":True,"test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
         print(json.dumps(result,ensure_ascii=False,indent=2)); return 0
     except Exception as exc:
         result.update({"status":"FAILED","error":f"{type(exc).__name__}: {exc}","finished_at":now_iso()})

@@ -44,8 +44,11 @@ jobs:
           python ci_overlay/scripts/apply_reader_quality_overlay.py
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply visual reader quality overlay.' }
           Copy-Item 'ci_overlay/tests/test_visual_reader_stability.py' '_ci_source/tests/test_visual_reader_stability.py' -Force
+          Copy-Item 'ci_overlay/tests/test_visual_reader_stress.py' '_ci_source/tests/test_visual_reader_stress.py' -Force
           Copy-Item 'ci_overlay/tests/live_tradingview_windows.py' '_ci_source/tests/live_tradingview_windows.py' -Force
-          Write-Host 'Applied contrast-based needle refinement, 3-sample stability gate, and real widget-to-SQLite-to-dashboard E2E test.'
+          python ci_overlay/scripts/apply_dashboard_tables_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to apply live per-widget reading tables.' }
+          Write-Host 'Applied contrast refinement, stability gate, 60-case stress suite, auto-refreshing per-widget tables, and table-level Windows E2E assertions.'
       - name: Install Python dependencies
         working-directory: _ci_source
         run: python -m pip install -r requirements-test.txt
@@ -83,7 +86,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: platformsapp-0.1.10-windows-needle-e2e
+          name: platformsapp-0.1.11-windows-live-reading-tables
           path: |
             _ci_source/data/live_capture/**
             _ci_source/data/visual_reader/captures/**
