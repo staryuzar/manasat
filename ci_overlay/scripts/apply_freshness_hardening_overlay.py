@@ -173,6 +173,9 @@ reader_path.write_text(reader, encoding="utf-8")
 # Dashboard refuses stale, uncalibrated or mismatched readings in every tab.
 dashboard_path = SRC / "ui" / "dashboard.py"
 dashboard = dashboard_path.read_text(encoding="utf-8")
+if "import math" not in dashboard:
+    dashboard = dashboard.replace("import json\\n", "import json\\nimport math\\n", 1)
+
 if "source_timestamp_is_fresh" not in dashboard:
     dashboard = dashboard.replace(
         "from platforms.db import PlatformsDB\n",
@@ -458,5 +461,58 @@ dashboard = dashboard.replace(
     "التقاط التشغيل اليومي يعمل في الذاكرة فقط ولا ينشئ أرشيف PNG. تُحجب القراءة تلقائيًا عند انتهاء نافذة الحداثة."
 )
 dashboard_path.write_text(dashboard, encoding="utf-8")
+
+
+# Make all packaged release metadata agree on 0.1.15-alpha.
+cfg_path = SRC / "config" / "platforms.toml"
+cfg_text = cfg_path.read_text(encoding="utf-8")
+cfg_text, version_count = re.subn(r'(?m)^version = "0\\.1\\.14-alpha"
+, 'version = "0.1.15-alpha"', cfg_text)
+if version_count != 1:
+    raise RuntimeError(f"Expected one 0.1.14 config version, found {version_count}")
+cfg_path.write_text(cfg_text, encoding="utf-8")
+(SRC / "VERSION").write_text("0.1.15-alpha\\n", encoding="utf-8")
+
+packager_path = ROOT / "ci_overlay" / "scripts" / "package_release.py"
+packager = packager_path.read_text(encoding="utf-8")
+packager, packager_count = re.subn(r'(?m)^VERSION = "0\\.1\\.14-alpha"
+, 'VERSION = "0.1.15-alpha"', packager)
+if packager_count != 1:
+    raise RuntimeError(f"Expected one 0.1.14 packager version, found {packager_count}")
+required_anchor = '        "platforms/visual_reader.py",\\n        "platforms/visual_calibrator.py",\\n'
+if packager.count(required_anchor) == 1 and '"platforms/freshness.py"' not in packager:
+    packager = packager.replace(required_anchor, required_anchor + '        "platforms/freshness.py",\\n', 1)
+packager_path.write_text(packager, encoding="utf-8")
+
+readme_path = SRC / "README_AR.md"
+readme = readme_path.read_text(encoding="utf-8").replace("0.1.14-alpha", "0.1.15-alpha").replace("0.1.12-alpha", "0.1.15-alpha")
+readme_path.write_text(readme, encoding="utf-8")
+changelog_path = SRC / "CHANGELOG.md"
+changelog = changelog_path.read_text(encoding="utf-8")
+entry = """## 0.1.15-alpha — حماية حداثة المصدر واتساق تصنيف E8
+
+- التحقق من عمر source_timestamp داخل E8 مستقلًا عن freshness_status المخزن، مع رفض الأوقات المفقودة أو غير الصالحة أو المستقبلية أو القديمة.
+- جعل Runtime واللوحة يحسبان عمر المصدر الفعلي ويخفيان القراءات والتصنيفات المنتهية الصلاحية.
+- ربط كل حالة مرئية بمعرّف القراءة الحالي في SQLite لمنع عرض سجل مختلف على أنه مطابق.
+- التحقق من تطابق التصنيف اللوني مع النسبة الرقمية للقوس والحدود الخمسة المعتمدة.
+- الاحتفاظ بحالة المنطقة القوية خلال فجوة مصدر مجهولة لمنع إعادة الإشارة عند عودة نفس المنطقة قبل رصد خروج موثوق.
+- إضافة اختبارات مستقلة للحداثة المستقبلية والقديمة واتساق التصنيف وإعادة الدخول.
+
+"""
+if "## 0.1.15-alpha" not in changelog:
+    changelog_path.write_text(entry + changelog, encoding="utf-8")
+limits_path = SRC / "docs" / "KNOWN_LIMITATIONS_AR.md"
+limits = limits_path.read_text(encoding="utf-8").replace("0.1.14-alpha", "0.1.15-alpha")
+limits += """
+
+## 14. صلاحية القراءة بعد توقف المصدر
+
+علامة FRESH في قاعدة البيانات ليست مؤقتًا ذاتيًا. يحسب E8 وRuntime واللوحة عمر source_timestamp الحالي، ويخفون أي قيمة/تصنيف تجاوز 12 ثانية أو ذات طابع زمني غير صالح أو مستقبلي بأكثر من ثانيتين. عند فجوة مجهولة أثناء منطقة قوية، لا يعاد إصدار إشارة تلقائيًا عند عودة نفس المنطقة؛ يلزم رصد خروج حديث ثم دخول جديد.
+"""
+limits_path.write_text(limits, encoding="utf-8")
+verification_path = SRC / "docs" / "BUILD_VERIFICATION.txt"
+verify = verification_path.read_text(encoding="utf-8").replace("0.1.14-alpha", "0.1.15-alpha")
+verify += "\nFreshness: E8, Runtime and UI independently enforce max_capture_age_seconds using UTC source_timestamp; missing/naive/malformed, far-future and stale readings fail closed. Dashboard display also requires the same reading_id in reader status and SQLite.\n"
+verification_path.write_text(verify, encoding="utf-8")
 
 print("Applied source-time validation to E8/Runtime, record identity to UI, and stale-data suppression in every dashboard view.")
