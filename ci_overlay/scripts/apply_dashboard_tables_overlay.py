@@ -119,6 +119,27 @@ update_doc("docs/KNOWN_LIMITATIONS_AR.md", [
 ])
 
 
+# Keep the hand-off guide consistent with the memory-only calibration implementation.
+readme_path = root / "_ci_source" / "README_AR.md"
+readme_text = readme_path.read_text(encoding="utf-8")
+readme_replacements = [
+    ("# برنامج المنصات — إصدار قارئ بصري محسن 0.1.8-alpha", "# برنامج المنصات — إصدار القراءة والمعايرة البصرية 0.1.12-alpha"),
+    ("- أداة معايرة تفاعلية على Windows تعرض لقطة كل إطار وتطلب ثلاث نقرات: محور الشوكة، وطرف تدريج −1.0، وطرف تدريج +1.0؛ وتحفظ معايرة مستقلة لكل إطار.", "- أداة معايرة تفاعلية على Windows تفك لقطات كل إطار من بايتات الذاكرة مباشرة، وتطلب ثلاث نقرات: محور الشوكة وطرفا التدريج −1.0 و+1.0؛ ولا تنشئ ملفات صور على القرص."),
+    ("8. بعد ظهور الإطارات الأربعة، شغّل `Calibrate_Platforms.bat`. تلتقط أداة المعايرة صورة مؤقتة لكل إطار عند الحاجة، وتطلب ثلاث نقرات: محور الشوكة ثم طرف التدريج `−1.0` ثم طرف التدريج `+1.0`. تُحذف الصورة المؤقتة بعد اعتماد المعايرة أو تخطي الإطار.", "8. بعد ظهور الإطارات الأربعة، شغّل `Calibrate_Platforms.bat`. تلتقط أداة المعايرة إطارًا واحدًا في كل مرة داخل الذاكرة، وتطلب ثلاث نقرات: محور الشوكة ثم طرف التدريج `−1.0` ثم طرف التدريج `+1.0`. لا تُكتب أي صورة PNG إلى القرص، وتُحرر بايتات الصورة بعد حفظ المعايرة أو تخطي الإطار."),
+    ("- اجتازت مجموعة Windows الوحدوية والاصطناعية 27 اختباراً، كما نجح اختبار TradingView الحي للأطر الأربعة والجداول. لا يثبت ذلك دقة المعايرة الإنتاجية أو خطأ صفر؛ يلزم ضبط المعايرة على جهاز التشغيل وقياس الخطأ مقابل صور حقيقية معنونة.", "- اجتازت مجموعة Windows الوحدوية والاصطناعية 30 اختباراً، كما نجح اختبار TradingView الحي للأطر الأربعة والجداول. لا يثبت ذلك دقة المعايرة الإنتاجية أو خطأ صفر؛ يلزم ضبط المعايرة على جهاز التشغيل وقياس الخطأ على تخطيطات الجهاز الفعلية."),
+]
+for old_text, new_text in readme_replacements:
+    count = readme_text.count(old_text)
+    if count != 1:
+        raise RuntimeError(f"Expected one README_AR.md anchor; found {count}: {old_text[:80]!r}")
+    readme_text = readme_text.replace(old_text, new_text, 1)
+readme_path.write_text(readme_text, encoding="utf-8")
+
+calibrate_bat = root / "_ci_source" / "Calibrate_Platforms.bat"
+bat_text = calibrate_bat.read_text(encoding="utf-8")
+bat_text = bat_text.replace("لإنشاء البيئة والتقاط صور الأطر الأربعة", "لإنشاء البيئة وفتح ملخصات الأطر الأربعة")
+calibrate_bat.write_text(bat_text, encoding="utf-8")
+
 # Current build verification replaces the stale 0.1.8-alpha report.
 (root / "_ci_source" / "docs" / "BUILD_VERIFICATION.txt").write_text("""PlatformsApp 0.1.12-alpha — Windows release verification
 Date: 2026-12-19
