@@ -271,11 +271,20 @@ def main() -> int:
         if widget_tables.count() < 4:
             raise AssertionError(f"Expected 4 per-widget reading tables, found {widget_tables.count()}")
         displayed_values = wait_until_values_rendered(page, "Per-widget reading tables")
+        stage = "verifying capture and calibration tab matches transient-image storage policy"
+        page.get_by_role("tab",name="الالتقاط والمعايرة").click(timeout=20000)
+        page.wait_for_timeout(500)
+        capture_tab_body = page.locator("body").inner_text(timeout=10000)
+        if "لا تُحفظ على القرص" not in capture_tab_body:
+            raise AssertionError("Capture tab does not explain transient screenshot retention")
+        if "فتح مجلد صور الالتقاط" in capture_tab_body or "لا توجد صورة محفوظة" in capture_tab_body:
+            raise AssertionError("Capture tab still expects a persistent PNG archive")
+        capture_tab_policy_verified = True
         retained_images = list(out.rglob("*.png")) + list(captures.rglob("*.png"))
         if retained_images:
             raise AssertionError(f"Temporary screenshots were retained on disk: {[str(p) for p in retained_images]}")
         live_images.clear()
-        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":{k:{name:value for name,value in shot["frames"][k].items() if name != "image_bytes"} for k in keys},"visual_readings":readings,"dashboard_values_rendered":True,"displayed_sqlite_values":displayed_values,"per_widget_tables_verified":True,"overview_values_check":"not part of the per-widget screenshot-reader acceptance test","image_retention":"TRANSIENT_MEMORY_ONLY; no PNG retained on disk","test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
+        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":{k:{name:value for name,value in shot["frames"][k].items() if name != "image_bytes"} for k in keys},"visual_readings":readings,"dashboard_values_rendered":True,"displayed_sqlite_values":displayed_values,"per_widget_tables_verified":True,"overview_values_check":"not part of the per-widget screenshot-reader acceptance test","capture_tab_policy_verified":capture_tab_policy_verified,"image_retention":"TRANSIENT_MEMORY_ONLY; no PNG retained on disk","test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
         print(json.dumps(result,ensure_ascii=False,indent=2)); return 0
     except Exception as exc:
         result.update({"status":"FAILED","stage":stage,"error":f"{type(exc).__name__}: {exc}","traceback":traceback.format_exc(),"finished_at":now_iso()})
