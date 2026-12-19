@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from platforms.visual_reader import DashboardFrameCapture, detect_needle_position
-from platforms.visual_calibrator import calibration_from_points
+from platforms.visual_calibrator import calibration_from_points, decode_calibration_image
 
 
 class EphemeralCaptureTests(unittest.TestCase):
@@ -58,6 +58,19 @@ class EphemeralCaptureTests(unittest.TestCase):
         result = detect_needle_position(encoded.tobytes(), calibration)
         self.assertEqual(result["status"], "VISUAL_ESTIMATE", result)
         self.assertIsInstance(result["value"], float)
+
+    def test_calibration_preview_decodes_png_bytes_in_memory(self):
+        image = self.make_rendered_gauge(colored=True)
+        ok, encoded = cv2.imencode(".png", image)
+        self.assertTrue(ok)
+        decoded = decode_calibration_image(encoded.tobytes())
+        self.assertIsNotNone(decoded)
+        self.assertEqual(decoded.shape[:2], image.shape[:2])
+        self.assertEqual(decoded.shape[2], 3)
+
+    def test_calibration_preview_rejects_empty_or_corrupt_buffers(self):
+        self.assertIsNone(decode_calibration_image(b""))
+        self.assertIsNone(decode_calibration_image(b"not a PNG"))
 
 
 if __name__ == "__main__":
