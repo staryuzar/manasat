@@ -72,6 +72,9 @@ def main() -> None:
     if missing:
         raise SystemExit(f"Required release files are missing: {missing}")
 
+    config_text = (SOURCE / "config" / "platforms.toml").read_text(encoding="utf-8")
+    if f'version = "{VERSION}"' not in config_text:
+        raise SystemExit("Source config version does not match the release version; refusing to package.")
     junit_path = SOURCE / "test-results.xml"
     if not junit_path.is_file():
         raise SystemExit("Missing Windows pytest JUnit report; refusing to package an unverified build.")
@@ -198,7 +201,8 @@ def main() -> None:
             },
             "visual_rating": {
                 "method": "needle fraction mapped to five sectors measured from the user-provided five-zone Platforms gauge artwork, with a live TradingView sell/neutral/buy color-direction guard",
-                "reference_sector_fractions": [0.2025, 0.3975, 0.6225, 0.8025],
+                "reference_sector_fractions": [0.25, 0.45, 0.55, 0.75],
+                "boundary_guard_fraction": 0.0125,
                 "reference_sector_source": "five-category dial illustration in the Platforms reference document",
                 "provider_numeric_rating_required": False,
                 "ambiguous_sector": "rating_withheld",
