@@ -54,6 +54,22 @@ def validate_visual_rating_consistency(
 '''
     freshness_path.write_text(freshness, encoding="utf-8")
 
+if "def load_calibration_state(" not in freshness:
+    freshness += '''
+
+def load_calibration_state(path: Any) -> dict[str, Any]:
+    """Reload numeric calibration JSON on demand; fail closed on invalid files."""
+    import json
+    from pathlib import Path
+
+    try:
+        value = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+'''
+    freshness_path.write_text(freshness, encoding="utf-8")
+
 # E8 and the dashboard call the same visual-sector contract.
 e8_path = SRC / "platforms" / "e8.py"
 e8 = e8_path.read_text(encoding="utf-8")
@@ -253,13 +269,18 @@ reader_path.write_text(reader, encoding="utf-8")
 # Dashboard refuses stale, uncalibrated or mismatched readings in every tab.
 dashboard_path = SRC / "ui" / "dashboard.py"
 dashboard = dashboard_path.read_text(encoding="utf-8")
+root_anchor = 'ROOT = Path(CFG["_root"])\n'
+root_replacement = root_anchor + 'calibration_path = ROOT / "config" / "gauge_calibration.json"\n'
+if dashboard.count(root_anchor) != 1:
+    raise RuntimeError("Dashboard calibration path insertion anchor mismatch")
+dashboard = dashboard.replace(root_anchor, root_replacement, 1)
 if "import math" not in dashboard:
     dashboard = dashboard.replace("import json\n", "import json\nimport math\n", 1)
 
 if "source_timestamp_is_fresh" not in dashboard:
     dashboard = dashboard.replace(
         "from platforms.db import PlatformsDB\n",
-        "from platforms.db import PlatformsDB\nfrom platforms.freshness import source_timestamp_age_seconds, source_timestamp_is_fresh, validate_visual_rating_consistency\n",
+        "from platforms.db import PlatformsDB\nfrom platforms.freshness import source_timestamp_age_seconds, source_timestamp_is_fresh, validate_visual_rating_consistency, load_calibration_state\n",
         1,
     )
 
@@ -316,7 +337,7 @@ timestamp_replacement = timestamp_anchor + '''MAX_READING_AGE_SECONDS = float(CF
 
 def current_calibration_state() -> dict[str, Any]:
     """Reload numeric calibration on every fragment refresh; never cache image data."""
-    return read_json(calibration_path)
+    return load_calibration_state(calibration_path)
 
 
 @st.fragment(run_every=max(1.0, float(CFG.get("visual_reader", {}).get("capture_interval_seconds", 2.0))))

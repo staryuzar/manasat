@@ -72,6 +72,7 @@ jobs:
           Copy-Item 'ci_overlay/tests/test_freshness_guards.py' '_ci_source/tests/test_freshness_guards.py' -Force
           Copy-Item 'ci_overlay/tests/test_calibration_geometry.py' '_ci_source/tests/test_calibration_geometry.py' -Force
           Copy-Item 'ci_overlay/tests/test_launcher_safety.py' '_ci_source/tests/test_launcher_safety.py' -Force
+          Copy-Item 'ci_overlay/tests/test_calibration_reload.py' '_ci_source/tests/test_calibration_reload.py' -Force
           Copy-Item 'ci_overlay/tests/live_tradingview_windows.py' '_ci_source/tests/live_tradingview_windows.py' -Force
           Write-Host 'Applied memory-only screenshots/calibration, five-sector color ratings, shared per-frame current readings, change-driven history, visual E8 and Windows E2E assertions.'
       - name: Install Python dependencies
