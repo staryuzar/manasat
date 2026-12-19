@@ -440,12 +440,18 @@ def patch_version_and_requirements() -> None:
 
     packager = ROOT / "ci_overlay" / "scripts" / "package_release.py"
     packager_text = packager.read_text(encoding="utf-8")
-    packager_text = replace_once(
-        packager_text,
-        'VERSION = "0.1.15-alpha"',
+    updated_packager, version_matches = re.subn(
+        r'VERSION = "0\\.1\\.(?:13|15)-alpha"',
         'VERSION = "0.1.16-alpha"',
-        "release packager version",
+        packager_text,
+        count=1,
     )
+    if version_matches != 1:
+        raise RuntimeError(
+            "release packager version anchor mismatch: "
+            "expected one legacy 0.1.13-alpha or 0.1.15-alpha declaration"
+        )
+    packager_text = updated_packager
     packager_text = replace_once(
         packager_text,
         '"tabs": ["نظرة عامة", "ملخصات TradingView", "الالتقاط والمعايرة", "اتصال MT5 والتنفيذ", "سجل الأحداث"],',
