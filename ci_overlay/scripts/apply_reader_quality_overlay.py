@@ -98,7 +98,7 @@ if "stability_sample_count" not in cfg:
     if cfg.count(old) != 1:
         raise RuntimeError("Could not add visual stability settings to platforms.toml")
     cfg = cfg.replace(old, new, 1)
-cfg = cfg.replace('version = "0.1.8-alpha"', 'version = "0.1.11-alpha"')
+cfg = cfg.replace('version = "0.1.8-alpha"', 'version = "0.1.12-alpha"')
 if "max_capture_age_seconds" not in cfg:
     section = "[visual_reader]\n"
     if cfg.count(section) != 1:
