@@ -100,9 +100,9 @@ if "stability_sample_count" not in cfg:
     cfg = cfg.replace(old, new, 1)
 cfg = cfg.replace('version = "0.1.8-alpha"', 'version = "0.1.11-alpha"')
 if "max_capture_age_seconds" not in cfg:
-    old = "capture_interval_seconds = 2.0\\n"
-    if cfg.count(old) != 1:
-        raise RuntimeError("Could not add max_capture_age_seconds to platforms.toml")
-    cfg = cfg.replace(old, old + "max_capture_age_seconds = 10.0\\n", 1)
+    section = "[visual_reader]\n"
+    if cfg.count(section) != 1:
+        raise RuntimeError("Could not find exactly one [visual_reader] section in platforms.toml")
+    cfg = cfg.replace(section, section + "max_capture_age_seconds = 10.0\n", 1)
 config_path.write_text(cfg, encoding="utf-8")
 print("Visual reader overlay applied and source hooks validated.")
