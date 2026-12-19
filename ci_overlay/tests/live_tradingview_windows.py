@@ -281,7 +281,7 @@ def main() -> int:
             raise AssertionError(f"Expected 4 per-widget reading tables, found {widget_tables.count()}")
         displayed_values = wait_until_values_rendered(page, "Per-widget reading tables")
         stage = "verifying capture and calibration tab matches transient-image storage policy"
-        page.get_by_role("tab",name="الالتقاط والمعايرة").click(timeout=20000)
+        page.get_by_role("tab",name="المعايرة والالتقاط").click(timeout=20000)
         page.wait_for_timeout(500)
         capture_tab_body = page.locator("body").inner_text(timeout=10000)
         if "لا تُحفظ على القرص" not in capture_tab_body:
