@@ -64,7 +64,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Capture recovery overlay syntax check failed.' }
           python ci_overlay/scripts/apply_capture_recovery_overlay.py 2>&1 | Tee-Object -FilePath '_ci_source/data/live_capture/apply_capture_recovery_overlay.log'
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply capture recovery overlay; see _ci_source/data/live_capture/apply_capture_recovery_overlay.log.' }
+          python -m py_compile ci_overlay/scripts/apply_freshness_hardening_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Freshness hardening overlay syntax check failed.' }
+          python ci_overlay/scripts/apply_freshness_hardening_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to apply source freshness and E8/dashboard hardening overlay.' }
           Copy-Item 'ci_overlay/tests/test_capture_retry.py' '_ci_source/tests/test_capture_retry.py' -Force
+          Copy-Item 'ci_overlay/tests/test_freshness_guards.py' '_ci_source/tests/test_freshness_guards.py' -Force
           Copy-Item 'ci_overlay/tests/live_tradingview_windows.py' '_ci_source/tests/live_tradingview_windows.py' -Force
           Write-Host 'Applied memory-only screenshots/calibration, five-sector color ratings, shared per-frame current readings, change-driven history, visual E8 and Windows E2E assertions.'
       - name: Install Python dependencies
@@ -110,18 +115,18 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: PlatformsApp_0.1.14-alpha-Windows
+          name: PlatformsApp_0.1.15-alpha-Windows
           path: |
-            dist/PlatformsApp_0.1.14-alpha.zip
-            dist/PlatformsApp_0.1.14-alpha.zip.sha256
-            dist/PlatformsApp_0.1.14-alpha.zip.manifest.json
+            dist/PlatformsApp_0.1.15-alpha.zip
+            dist/PlatformsApp_0.1.15-alpha.zip.sha256
+            dist/PlatformsApp_0.1.15-alpha.zip.manifest.json
           if-no-files-found: error
           retention-days: 30
       - name: Upload reader source and non-image verification diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: platformsapp-0.1.14-windows-visual-e8
+          name: platformsapp-0.1.15-windows-visual-e8
           path: |
             _ci_source/platforms/visual_reader.py
             _ci_source/platforms/visual_calibrator.py
