@@ -36,6 +36,15 @@ class DashboardStatusInitializationTests(unittest.TestCase):
         ):
             self.assertIn(expected, self.overlay)
 
+    def test_frame_helpers_survive_dashboard_fragment_replacement(self):
+        for expected in (
+            "def render_calibration_health()",
+            "def frame_state_is_accepted(",
+            "def current_db_reading(",
+            "def render_frame_reading_table(",
+        ):
+            self.assertIn(expected, self.overlay)
+
     def test_overlay_checks_symbols_and_compiles_generated_dashboard(self):
         self.assertIn('compile(dashboard, str(dashboard_path), "exec")', self.overlay)
         self.assertIn("Generated dashboard is missing required live status setup", self.overlay)

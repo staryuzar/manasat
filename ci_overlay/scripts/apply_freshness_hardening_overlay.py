@@ -463,7 +463,81 @@ ready_calibrations = sum(calibration_is_ready(calibration.get(key)) for key in F
 
 frag_start = dashboard.index("@st.fragment(")
 frag_end = dashboard.index("\n\n# The compact health strip", frag_start)
-new_fragment = '''@st.fragment(run_every=max(1.0, float(CFG.get("visual_reader", {}).get("capture_interval_seconds", 2.0))))
+new_fragment = '''def render_calibration_health() -> None:
+    active = current_calibration_state()
+    count = sum(calibration_is_ready(active.get(key)) for key in FRAME_KEYS)
+    st.metric("معايرة الإطارات", f"{count} / 4")
+
+
+def frame_state_is_accepted(frame_key: str, state: dict[str, Any]) -> bool:
+    active_calibrations = current_calibration_state()
+    frame_calibration = active_calibrations.get(frame_key)
+    if not calibration_is_ready(frame_calibration):
+        return False
+    fresh, _age, _reason = source_timestamp_is_fresh(
+        state.get("source_timestamp"), MAX_READING_AGE_SECONDS
+    )
+    try:
+        value = float(state.get("value"))
+        confidence = float(state.get("confidence", 0.0))
+        samples = int(state.get("stability_samples", 0) or 0)
+        required_samples = int(CFG.get("visual_reader", {}).get("stability_sample_count", 3))
+        minimum_confidence = float(frame_calibration.get("min_confidence", 0.62))
+    except (TypeError, ValueError):
+        return False
+    return bool(
+        fresh
+        and state.get("status") == "VISUAL_ESTIMATE"
+        and state.get("stability_status") == "STABLE"
+        and samples >= max(3, required_samples)
+        and state.get("provider_origin_verified") is True
+        and math.isfinite(value) and -1.0 <= value <= 1.0
+        and math.isfinite(confidence) and confidence >= minimum_confidence
+    )
+
+
+def current_db_reading(frame_key: str, row: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not row or row.get("timeframe") != frame_key:
+        return None
+    if not calibration_is_ready(current_calibration_state().get(frame_key)):
+        return None
+    if (
+        row.get("provider") != "PlatformsVisualNeedleReader"
+        or row.get("freshness_status") != "FRESH"
+        or row.get("verification_status") != "VISUAL_VALIDATED"
+    ):
+        return None
+    fresh, age, _reason = source_timestamp_is_fresh(
+        row.get("source_timestamp"), MAX_READING_AGE_SECONDS
+    )
+    if not fresh:
+        return None
+    try:
+        payload = json.loads(row.get("payload_json") or "{}")
+        value = float(row.get("value"))
+        samples = int(payload.get("stability_samples", 0) or 0)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if (
+        payload.get("reading_kind") != "CALIBRATED_VISUAL_NEEDLE_POSITION"
+        or payload.get("provider_origin_verified") is not True
+        or payload.get("stability_status") != "STABLE"
+        or samples < 3
+        or not math.isfinite(value)
+        or not -1.0 <= value <= 1.0
+    ):
+        return None
+    rating = row.get("rating")
+    sector_ok, _sector_reason = validate_visual_rating_consistency(value, rating, payload)
+    if payload.get("rating_status") != "STABLE" or not sector_ok:
+        return None
+    return {
+        "value": value, "rating": rating,
+        "age_seconds": age, "reading_id": row.get("reading_id"),
+    }
+
+
+@st.fragment(run_every=max(1.0, float(CFG.get("visual_reader", {}).get("capture_interval_seconds", 2.0))))
 def render_frame_reading_table(frame_key: str, frame_label: str) -> None:
     """Render only a source-fresh SQLite record and never leave stale ratings visible."""
     latest_status = read_json(visual_status_path)
@@ -641,6 +715,10 @@ required_dashboard_symbols = (
     "visual_status = read_json(visual_status_path)",
     "runtime_status = heartbeat.get(",
     "reader_status = visual_status.get(",
+    "def render_calibration_health()",
+    "def frame_state_is_accepted(",
+    "def current_db_reading(",
+    "def render_frame_reading_table(",
     "def render_compact_health_strip()",
 )
 missing_symbols = [item for item in required_dashboard_symbols if item not in dashboard]
