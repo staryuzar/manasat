@@ -322,6 +322,19 @@ def patch_runtime() -> None:
     path.write_text(source, encoding="utf-8")
 
 
+def patch_chrome_install_detection() -> None:
+    """Recognize both machine-wide and per-user Google Chrome installations."""
+    path = SRC / "Start_Platforms.ps1"
+    source = path.read_text(encoding="utf-8-sig")
+    anchor = "    (Join-Path $env:ProgramFiles 'Google\\Chrome\\Application\\chrome.exe'),\\n"
+    replacement = (
+        "    (Join-Path $env:LOCALAPPDATA 'Google\\Chrome\\Application\\chrome.exe'),\\n"
+        + anchor
+    )
+    source = replace_once(source, anchor, replacement, "per-user Google Chrome installation path")
+    path.write_text(source, encoding="utf-8")
+
+
 def patch_windows_powershell_encoding() -> None:
     """Windows PowerShell 5.1 needs a BOM to decode UTF-8 Arabic script files."""
     for name in ("Start_Platforms.ps1", "Stop_Platforms.ps1"):
@@ -403,6 +416,7 @@ def main() -> None:
         raise SystemExit(f"Missing assembled application source: {SRC}")
     patch_dashboard()
     patch_runtime()
+    patch_chrome_install_detection()
     patch_windows_powershell_encoding()
     patch_version_and_requirements()
     compile(
