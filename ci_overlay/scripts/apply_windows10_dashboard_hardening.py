@@ -327,7 +327,7 @@ def patch_windows_powershell_encoding() -> None:
     for name in ("Start_Platforms.ps1", "Stop_Platforms.ps1"):
         path = SRC / name
         text = path.read_text(encoding="utf-8-sig")
-        path.write_bytes(b"\\xef\\xbb\\xbf" + text.encode("utf-8"))
+        path.write_bytes(b"\xef\xbb\xbf" + text.encode("utf-8"))
 
 
 def patch_version_and_requirements() -> None:
