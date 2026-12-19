@@ -213,25 +213,24 @@ class VisualRatingAndE8Tests(unittest.TestCase):
             self.assertEqual(result["status"], "WAIT")
             self.assertIn("stale", result["reason"].lower())
 
-    def test_one_minute_signal_requires_matching_five_minute_direction(self):
+    def test_timeframes_issue_independent_signals_without_cross_frame_confirmation(self):
         with tempfile.TemporaryDirectory() as directory:
             db = PlatformsDB(Path(directory) / "platforms.sqlite3")
             engine = E8DecisionEngine(db, enabled=True)
 
             one_minute = visual_reading("r-1m", "1m", "STRONG_SELL", -0.88)
-            five_minute_wrong = visual_reading("r-5m-wrong", "5m", "BUY", 0.40)
+            five_minute = visual_reading("r-5m", "5m", "STRONG_BUY", 0.88)
             db.publish_reading(one_minute, history_min_value_delta=0.004)
-            db.publish_reading(five_minute_wrong, history_min_value_delta=0.004)
+            db.publish_reading(five_minute, history_min_value_delta=0.004)
 
-            result = engine.process(db.latest_reading("1m"), db.latest_reading("5m"))
-            self.assertEqual(result["status"], "WAIT")
-            self.assertIn("does not confirm", result["reason"])
+            one_minute_result = engine.process(db.latest_reading("1m"))
+            five_minute_result = engine.process(db.latest_reading("5m"))
 
-            five_minute_match = visual_reading("r-5m-match", "5m", "SELL", -0.35)
-            db.publish_reading(five_minute_match, history_min_value_delta=0.004)
-            result = engine.process(db.latest_reading("1m"), db.latest_reading("5m"))
-            self.assertEqual(result["status"], "SIGNAL_ISSUED", result)
-            self.assertEqual(result["direction"], "SELL")
+            self.assertEqual(one_minute_result["status"], "SIGNAL_ISSUED", one_minute_result)
+            self.assertEqual(one_minute_result["direction"], "SELL")
+            self.assertEqual(five_minute_result["status"], "SIGNAL_ISSUED", five_minute_result)
+            self.assertEqual(five_minute_result["direction"], "BUY")
+            self.assertNotEqual(one_minute_result["timeframe"], five_minute_result["timeframe"])
 
 
 if __name__ == "__main__":
