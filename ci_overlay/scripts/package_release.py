@@ -97,7 +97,13 @@ def main() -> None:
             if file_path.is_dir():
                 continue
             if should_include(file_path, relative):
-                archive.write(file_path, PurePosixPath(relative.as_posix()).as_posix())
+                archive_name = PurePosixPath(relative.as_posix()).as_posix()
+                # The source tarball contains some files with 1970/zero timestamps.
+                # ZIP requires DOS timestamps >= 1980, so normalize timestamps for portable builds.
+                info = zipfile.ZipInfo(archive_name, date_time=(1980, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = (file_path.stat().st_mode & 0xFFFF) << 16
+                archive.writestr(info, file_path.read_bytes())
                 included.append(relative.as_posix())
             elif relative.parts and relative.parts[0] in EXCLUDED_ROOTS:
                 excluded_runtime_count += 1
