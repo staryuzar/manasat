@@ -223,10 +223,17 @@ pp.write_text(p, encoding="utf-8")
 # Require four additional live cycles after the initial all-frame acceptance.
 livep = ROOT / "ci_overlay" / "tests" / "live_tradingview_windows.py"
 live = livep.read_text(encoding="utf-8")
-anchor = '''        if not accepted:
-            result["last_status"]=read_json(status_path)
-            raise TimeoutError("Four frames did not reach stable visual estimates reconciled with SQLite")
-        readings={}
+anchor = '''        missing_frames = [key for key in keys if key not in accepted]
+        if missing_frames:
+            result["last_status"] = read_json(status_path)
+            result["stable_frames_verified"] = sorted(accepted)
+            result["stable_frames_missing"] = missing_frames
+            raise TimeoutError(
+                "Frames did not each produce a stable, fresh, persisted visual reading: "
+                + ", ".join(missing_frames)
+            )
+
+        readings = {}
 '''
 insert = '''        if not accepted:
             result["last_status"]=read_json(status_path)
