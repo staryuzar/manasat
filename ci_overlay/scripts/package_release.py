@@ -27,7 +27,7 @@ EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log", ".sqlite", ".sqlite3", ".db", ".png
 EXCLUDED_NAMES = {
     ".env", ".env.local", ".env.production", "stop_visual_reader.request",
     "visual_reader_status.json", "platforms.sqlite3", "platforms.sqlite3-wal",
-    "platforms.sqlite3-shm", "PACKAGE_MANIFEST.json",
+    "platforms.sqlite3-shm", "PACKAGE_MANIFEST.json", "test-results.xml",
 }
 
 
