@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import json, os, re, shutil, socket, subprocess, sys, tempfile, time, traceback, urllib.parse, urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -121,6 +121,7 @@ def main() -> int:
     result: dict[str, Any] = {"test":"real_tradingview_to_needle_to_database_and_dashboard", "started_at":now_iso(), "production_calibration_used":False}
     live_images: dict[str, bytes] = {}
     initial_estimates: dict[str, dict[str, Any]] = {}
+    stage = "starting dashboard and Chromium"
     env = os.environ.copy(); env["PYTHONPATH"] = str(ROOT); env["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
     try:
         logs = {}
@@ -128,6 +129,7 @@ def main() -> int:
             f = (out/f"{name}.log").open("w", encoding="utf-8", errors="replace")
             logs[name] = f; log_files.append(f)
         ui = subprocess.Popen([sys.executable,"-m","streamlit","run","ui/dashboard.py","--server.address","127.0.0.1","--server.port",str(port),"--server.headless","true"], cwd=ROOT, env=env, stdout=logs["streamlit"], stderr=subprocess.STDOUT, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)); processes.append(ui)
+        stage = "waiting for dashboard HTTP"
         wait_for(ui_url, ui)
         with sync_playwright() as pw:
             exe = Path(pw.chromium.executable_path)
@@ -135,12 +137,14 @@ def main() -> int:
         args = [str(exe),"--headless=new","--disable-gpu","--disable-extensions","--disable-background-timer-throttling","--disable-renderer-backgrounding","--remote-allow-origins=*","--remote-debugging-address=127.0.0.1",f"--remote-debugging-port={cdp}",f"--user-data-dir={profile}","--no-first-run",ui_url]
         if os.name == "nt": args.insert(1,"--no-sandbox")
         chrome = subprocess.Popen(args, stdout=logs["chromium"], stderr=subprocess.STDOUT, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)); processes.append(chrome)
+        stage = "waiting for Chromium CDP"
         wait_for(cdp_url+"/json/version", chrome, 30)
         capture = DashboardFrameCapture(cdp_url, ui_url, keys, require_tradingview_origin=True); capture.connect()
         pages = [p for c in capture.browser.contexts for p in c.pages]
         page = next((p for p in pages if p.url.startswith(ui_url)), pages[0] if pages else None)
         if page is None: raise RuntimeError("No dashboard browser tab via CDP")
         if not page.url.startswith(ui_url): page.goto(ui_url, wait_until="domcontentloaded", timeout=30000)
+        stage = "waiting for four rendered TradingView widgets"
         until = time.monotonic()+180
         shot = {}
         while time.monotonic() < until:
@@ -149,6 +153,7 @@ def main() -> int:
             if shot.get("status")=="CAPTURED_ALL": break
             time.sleep(.75)
         else: raise TimeoutError(f"TradingView widgets not all rendered: {shot}")
+        stage = "decoding screenshots and deriving test-only calibration"
         calibrations, geometries = {}, {}
         for key in keys:
             item = shot["frames"][key]
@@ -162,6 +167,7 @@ def main() -> int:
             initial_estimates[key] = detect_needle_position(image_bytes, calibrations[key])
             if initial_estimates[key].get("status") != "VISUAL_ESTIMATE":
                 raise AssertionError(f"Initial in-memory needle detection failed for {key}: {initial_estimates[key]}")
+        stage = "starting visual reader and reconciling stable values with SQLite"
         cal_path.write_text(json.dumps(calibrations,ensure_ascii=False,indent=2),encoding="utf-8")
         (out/"ci_test_calibration.json").write_text(json.dumps(calibrations,ensure_ascii=False,indent=2),encoding="utf-8")
         new_cfg, n = re.subn(r'(?m)^cdp_endpoint\s*=\s*"[^"]+"$', f'cdp_endpoint = "{cdp_url}"', original_cfg)
@@ -198,6 +204,7 @@ def main() -> int:
             if category=="BUY" and value<=0: raise AssertionError(f"{key}: blue arc conflicts with {value}")
             if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
             readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
+        stage = "verifying per-widget tables and overview values"
         page.get_by_role("tab",name="ملخصات TradingView").click(timeout=20000)
         page.wait_for_timeout(2500)
         widget_body=page.locator("body").inner_text(timeout=10000)
@@ -222,7 +229,9 @@ def main() -> int:
         result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":{k:{name:value for name,value in shot["frames"][k].items() if name != "image_bytes"} for k in keys},"visual_readings":readings,"dashboard_values_rendered":True,"per_widget_tables_verified":True,"overview_values_verified":True,"image_retention":"TRANSIENT_MEMORY_ONLY; no PNG retained on disk","test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
         print(json.dumps(result,ensure_ascii=False,indent=2)); return 0
     except Exception as exc:
-        result.update({"status":"FAILED","error":f"{type(exc).__name__}: {exc}","finished_at":now_iso()})
+        result.update({"status":"FAILED","stage":stage,"error":f"{type(exc).__name__}: {exc}","traceback":traceback.format_exc(),"finished_at":now_iso()})
+        if "shot" in locals():
+            result["capture_summary"] = {key:{name:value for name,value in item.items() if name != "image_bytes"} for key,item in shot.get("frames",{}).items()}
         for name in ("streamlit","chromium","reader"):
             try: result[name+"_log_tail"]=(out/f"{name}.log").read_text(encoding="utf-8",errors="replace")[-4000:]
             except OSError: pass
