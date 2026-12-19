@@ -896,7 +896,7 @@ config = config.replace(
     '# Strong zones are read from the first/last rendered color sectors; no numeric thresholds are hard-coded.'
 )
 config_path.write_text(config, encoding="utf-8")
-(source_root / "VERSION").write_text("0.1.13-alpha\n", encoding="utf-8")
+# The package builder creates the single VERSION file from its validated release constant.
 
 # Keep bundle documentation aligned with the actual reading path and outstanding limits.
 readme_path = source_root / "README_AR.md"
