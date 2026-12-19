@@ -42,7 +42,7 @@ def make_gauge(sector_count: int = 5) -> tuple[np.ndarray, dict]:
         bounds = (0.0, 0.22, 0.45, 0.55, 0.78, 1.0)
         colors = PALETTE
     else:
-        bounds = (0.0, 0.40, 0.60, 1.0)
+        bounds = (0.0, 0.45, 0.55, 1.0)
         colors = (PALETTE[0], PALETTE[2], PALETTE[4])
 
     for index, color in enumerate(colors):
@@ -126,9 +126,14 @@ class VisualRatingAndE8Tests(unittest.TestCase):
         image, calibration = make_gauge(3)
         cases = (
             (0.10, "STRONG_SELL"),
-            (0.30, "SELL"),
-            (0.50, "NEUTRAL"),
-            (0.70, "BUY"),
+            (0.24, "STRONG_SELL"),
+            (0.26, "SELL"),
+            (0.44, "SELL"),
+            (0.46, "NEUTRAL"),
+            (0.54, "NEUTRAL"),
+            (0.56, "BUY"),
+            (0.74, "BUY"),
+            (0.76, "STRONG_BUY"),
             (0.90, "STRONG_BUY"),
         )
         for fraction, expected in cases:
@@ -137,6 +142,7 @@ class VisualRatingAndE8Tests(unittest.TestCase):
                 self.assertEqual(result["rating_status"], "CLASSIFIED", result)
                 self.assertEqual(result["rating"], expected, result)
                 self.assertEqual(result["rating_reference"], "USER_PLATFORMS_FIVE_ZONE_GAUGE_ARTWORK")
+        self.assertEqual(result["rating_boundary_fractions"], [0.25, 0.45, 0.55, 0.75])
 
     def test_current_reading_upserts_without_growing_history_for_tiny_changes(self):
         with tempfile.TemporaryDirectory() as directory:
