@@ -99,7 +99,12 @@ jobs:
             $Tokens = $null
             $Errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $Name), [ref]$Tokens, [ref]$Errors) | Out-Null
-            if ($Errors.Count -gt 0) { throw "Windows PowerShell 5.1 parse failed: $Name" }
+            if ($Errors.Count -gt 0) {
+              foreach ($ParseError in $Errors) {
+                Write-Host ("PS5.1 {0}:{1}: {2} :: {3}" -f $ParseError.Extent.StartLineNumber, $ParseError.Extent.StartColumnNumber, $ParseError.Message, $ParseError.Extent.Text)
+              }
+              throw "Windows PowerShell 5.1 parse failed: $Name"
+            }
           }
           '@
           & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $LegacyParser
