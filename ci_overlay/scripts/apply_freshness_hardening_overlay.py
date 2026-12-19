@@ -758,6 +758,7 @@ packager = packager.replace(
         + '\n                "display_requires_sqlite_reading_id_match": True,',
     1,
 )
+compile(packager, str(packager_path), "exec")
 packager_path.write_text(packager, encoding="utf-8")
 
 readme_path = SRC / "README_AR.md"
