@@ -81,7 +81,7 @@ new_validator = '''    @staticmethod
             "unique_gray_values": unique_values,
             "edge_density": round(edge_density, 6),
             "colored_arc_pixels": colored_arc_pixels,
-            "image_bytes": len(encoded),
+            "image_size_bytes": len(encoded),
             "image_sha256": hashlib.sha256(encoded).hexdigest(),
         }
 '''
