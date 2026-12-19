@@ -174,7 +174,7 @@ reader_path.write_text(reader, encoding="utf-8")
 dashboard_path = SRC / "ui" / "dashboard.py"
 dashboard = dashboard_path.read_text(encoding="utf-8")
 if "import math" not in dashboard:
-    dashboard = dashboard.replace("import json\\n", "import json\\nimport math\\n", 1)
+    dashboard = dashboard.replace("import json\n", "import json\nimport math\n", 1)
 
 if "source_timestamp_is_fresh" not in dashboard:
     dashboard = dashboard.replace(
@@ -478,7 +478,7 @@ packager_old = 'VERSION = "0.1.14-alpha"'
 if packager.count(packager_old) != 1:
     raise RuntimeError("Expected exactly one 0.1.14 packager version.")
 packager = packager.replace(packager_old, 'VERSION = "0.1.15-alpha"', 1)
-required_anchor = "        \\"platforms/visual_reader.py\\",\n        \\"platforms/visual_calibrator.py\\",\n"
+required_anchor = '        "platforms/visual_reader.py",\n        "platforms/visual_calibrator.py",\n'
 if packager.count(required_anchor) == 1 and '"platforms/freshness.py"' not in packager:
     packager = packager.replace(required_anchor, required_anchor + '        "platforms/freshness.py",\n', 1)
 packager_path.write_text(packager, encoding="utf-8")
