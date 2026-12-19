@@ -266,15 +266,22 @@ def main() -> int:
             if not reading_id:
                 return None
             with db.session() as conn:
-                cursor = conn.execute(
-                    "SELECT * FROM readings WHERE reading_id=? AND timeframe=? LIMIT 1",
-                    (reading_id, frame_key),
-                )
-                raw = cursor.fetchone()
-                if raw is None:
+                row = None
+                # The authoritative current record is upserted in
+                # frame_current_readings; readings is the append-only history
+                # and intentionally does not duplicate every current refresh.
+                for table_name in ("frame_current_readings", "readings"):
+                    cursor = conn.execute(
+                        f"SELECT * FROM {table_name} WHERE reading_id=? AND timeframe=? LIMIT 1",
+                        (reading_id, frame_key),
+                    )
+                    raw = cursor.fetchone()
+                    if raw is not None:
+                        columns = [column[0] for column in cursor.description]
+                        row = dict(zip(columns, raw))
+                        break
+                if row is None:
                     return None
-                columns = [column[0] for column in cursor.description]
-                row = dict(zip(columns, raw))
             try:
                 stored = json.loads(row.get("payload_json") or "{}")
                 value = float(row.get("value"))
