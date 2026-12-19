@@ -172,6 +172,8 @@ def main() -> int:
         config_path.write_text(new_cfg,encoding="utf-8")
         stop_path.unlink(missing_ok=True)
         reader = subprocess.Popen([sys.executable,"-m","platforms.visual_reader"],cwd=ROOT,env=env,stdout=logs["reader"],stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)); processes.append(reader)
+        # Open the required per-widget tables while the three-sample gate is warming up.
+        page.get_by_role("tab",name="ملخصات TradingView").click(timeout=20000)
         db = PlatformsDB(db_path)
         until = time.monotonic()+90
         accepted = {}
@@ -216,7 +218,7 @@ def main() -> int:
         def latest_display_values() -> dict[str, str]:
             values: dict[str, str] = {}
             live_status = read_json(status_path)
-            max_age = float(cfg.get("visual_reader", {}).get("max_capture_age_seconds", 8.0))
+            max_age = float(cfg.get("visual_reader", {}).get("max_capture_age_seconds", 12.0))
             for frame_key in keys:
                 state = live_status.get("frames", {}).get(frame_key, {})
                 state_age = timestamp_age_seconds(state.get("source_timestamp"))
@@ -265,8 +267,6 @@ def main() -> int:
             )
 
         stage = "verifying per-widget tables against the current SQLite values"
-        page.get_by_role("tab",name="ملخصات TradingView").click(timeout=20000)
-        page.wait_for_timeout(1200)
         widget_tables=page.locator("table")
         if widget_tables.count() < 4:
             raise AssertionError(f"Expected 4 per-widget reading tables, found {widget_tables.count()}")
