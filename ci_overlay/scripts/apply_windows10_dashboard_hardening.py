@@ -372,6 +372,21 @@ def patch_version_and_requirements() -> None:
         'VERSION = "0.1.16-alpha"',
         "release packager version",
     )
+    packager_text = replace_once(
+        packager_text,
+        '"tabs": ["نظرة عامة", "ملخصات TradingView", "الالتقاط والمعايرة", "اتصال MT5 والتنفيذ", "سجل الأحداث"],',
+        '"tabs": ["الملخص التنفيذي", "تفاصيل النظام", "المعايرة والالتقاط", "اتصال MT5", "سجل الأحداث"],',
+        "release manifest dashboard tabs",
+    )
+    meta_anchor = '            "platform": "Windows x64 compatible",'
+    packager_text = replace_once(
+        packager_text,
+        meta_anchor,
+        meta_anchor + '\n            "target_os": "Windows 10 x64",'
+        + '\n            "ci_os_baseline": "Windows Server 2022; compatibility proxy, not direct Windows 10 validation",'
+        + '\n            "user_desktop_validation": "pending on target Windows 10 device",',
+        "Windows target metadata",
+    )
     packager.write_text(packager_text, encoding="utf-8")
 
 
