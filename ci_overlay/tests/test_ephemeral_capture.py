@@ -80,7 +80,6 @@ class EphemeralCaptureTests(unittest.TestCase):
         self.assertNotIn("cv2.imwrite(", source)
         self.assertNotIn("Image.save(", source)
         self.assertIn("decode_calibration_image(image_bytes)", source)
-        self.assertIn("TRANSIENT", source) if "TRANSIENT" in source else None
 
 
 if __name__ == "__main__":
