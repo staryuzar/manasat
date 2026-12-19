@@ -123,7 +123,12 @@ new_capture = '''    def capture(self, output_dir: Path) -> dict[str, Any]:
                     "found_frames": sorted(frames_by_title), "frames": {}, "captured_at": now_iso()}
 
         results: dict[str, Any] = {}
+        output_dir.mkdir(parents=True, exist_ok=True)
         for key in self.frame_keys:
+            # Remove only known reader-generated files left by older releases.
+            (output_dir / f"{key}_latest.png").unlink(missing_ok=True)
+            for stale in output_dir.glob(f"{key}.*.tmp.png"):
+                stale.unlink(missing_ok=True)
             frame = frames_by_title[key]
             image_bytes: bytes | None = None
             try:
