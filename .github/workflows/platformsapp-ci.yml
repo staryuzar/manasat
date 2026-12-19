@@ -81,6 +81,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows executive dashboard/runtime hardening overlay failed.' }
           Copy-Item 'ci_overlay/tests/test_runtime_lock.py' '_ci_source/tests/test_runtime_lock.py' -Force
           Copy-Item 'ci_overlay/tests/test_dashboard_layout.py' '_ci_source/tests/test_dashboard_layout.py' -Force
+          Copy-Item 'ci_overlay/tests/test_atomic_status_write.py' '_ci_source/tests/test_atomic_status_write.py' -Force
           Write-Host 'Applied visual capture quality, five-sector rating, shared frame readings, executive dashboard, Runtime lock hardening and memory-only screenshot tests.'
       - name: Install Python dependencies
         working-directory: _ci_source
