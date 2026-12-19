@@ -466,22 +466,21 @@ dashboard_path.write_text(dashboard, encoding="utf-8")
 # Make all packaged release metadata agree on 0.1.15-alpha.
 cfg_path = SRC / "config" / "platforms.toml"
 cfg_text = cfg_path.read_text(encoding="utf-8")
-cfg_text, version_count = re.subn(r'(?m)^version = "0\\.1\\.14-alpha"
-, 'version = "0.1.15-alpha"', cfg_text)
-if version_count != 1:
-    raise RuntimeError(f"Expected one 0.1.14 config version, found {version_count}")
-cfg_path.write_text(cfg_text, encoding="utf-8")
-(SRC / "VERSION").write_text("0.1.15-alpha\\n", encoding="utf-8")
+config_version_old = 'version = "0.1.14-alpha"'
+if cfg_text.count(config_version_old) != 1:
+    raise RuntimeError("Expected exactly one 0.1.14 config version.")
+cfg_path.write_text(cfg_text.replace(config_version_old, 'version = "0.1.15-alpha"', 1), encoding="utf-8")
+(SRC / "VERSION").write_text("0.1.15-alpha\n", encoding="utf-8")
 
 packager_path = ROOT / "ci_overlay" / "scripts" / "package_release.py"
 packager = packager_path.read_text(encoding="utf-8")
-packager, packager_count = re.subn(r'(?m)^VERSION = "0\\.1\\.14-alpha"
-, 'VERSION = "0.1.15-alpha"', packager)
-if packager_count != 1:
-    raise RuntimeError(f"Expected one 0.1.14 packager version, found {packager_count}")
-required_anchor = '        "platforms/visual_reader.py",\\n        "platforms/visual_calibrator.py",\\n'
+packager_old = 'VERSION = "0.1.14-alpha"'
+if packager.count(packager_old) != 1:
+    raise RuntimeError("Expected exactly one 0.1.14 packager version.")
+packager = packager.replace(packager_old, 'VERSION = "0.1.15-alpha"', 1)
+required_anchor = "        \\"platforms/visual_reader.py\\",\n        \\"platforms/visual_calibrator.py\\",\n"
 if packager.count(required_anchor) == 1 and '"platforms/freshness.py"' not in packager:
-    packager = packager.replace(required_anchor, required_anchor + '        "platforms/freshness.py",\\n', 1)
+    packager = packager.replace(required_anchor, required_anchor + '        "platforms/freshness.py",\n', 1)
 packager_path.write_text(packager, encoding="utf-8")
 
 readme_path = SRC / "README_AR.md"
