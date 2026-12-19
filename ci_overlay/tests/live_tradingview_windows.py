@@ -205,23 +205,42 @@ def main() -> int:
             if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
             readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
         stage = "verifying per-widget tables and overview values"
+        def latest_database_values() -> dict[str, str]:
+            values: dict[str, str] = {}
+            for frame_key in keys:
+                current = db.latest_reading(frame_key)
+                if not current or current.get("value") in (None, ""):
+                    raise AssertionError(f"No current SQLite reading is available for {frame_key}")
+                values[frame_key] = f'{float(current["value"]):+.4f}'
+            return values
+
+        def wait_until_values_rendered(target_page, description: str, timeout_seconds: float = 10.0) -> dict[str, str]:
+            deadline = time.monotonic() + timeout_seconds
+            last_values: dict[str, str] = {}
+            last_body = ""
+            while time.monotonic() < deadline:
+                last_body = target_page.locator("body").inner_text(timeout=10000)
+                last_values = latest_database_values()
+                if all(value in last_body for value in last_values.values()):
+                    return last_values
+                target_page.wait_for_timeout(500)
+            missing = {key: value for key, value in last_values.items() if value not in last_body}
+            raise AssertionError(
+                f"{description} did not render the latest SQLite values: {missing}; "
+                f"latest body excerpt={last_body[-2500:]}"
+            )
+
+        stage = "verifying per-widget tables against the current SQLite values"
         page.get_by_role("tab",name="ملخصات TradingView").click(timeout=20000)
-        page.wait_for_timeout(2500)
-        widget_body=page.locator("body").inner_text(timeout=10000)
+        page.wait_for_timeout(1200)
         widget_tables=page.locator("table")
         if widget_tables.count() < 4:
             raise AssertionError(f"Expected 4 per-widget reading tables, found {widget_tables.count()}")
-        for key in keys:
-            text_value=f'{float(accepted[key]["value"]):+.4f}'
-            if text_value not in widget_body:
-                raise AssertionError(f"Widget reading table did not show {key}={text_value}")
+        displayed_values = wait_until_values_rendered(page, "Per-widget reading tables")
+        stage = "verifying overview against the current SQLite values"
         page.get_by_role("tab",name="نظرة عامة").click(timeout=20000)
-        page.wait_for_timeout(1000)
-        overview_body=page.locator("body").inner_text(timeout=10000)
-        for key in keys:
-            text_value=f'{float(accepted[key]["value"]):+.4f}'
-            if text_value not in overview_body:
-                raise AssertionError(f"Overview did not show {key}={text_value}")
+        page.wait_for_timeout(500)
+        overview_values = wait_until_values_rendered(page, "Overview")
         retained_images = list(out.rglob("*.png")) + list(captures.rglob("*.png"))
         if retained_images:
             raise AssertionError(f"Temporary screenshots were retained on disk: {[str(p) for p in retained_images]}")
