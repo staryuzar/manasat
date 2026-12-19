@@ -358,7 +358,7 @@ ready_calibrations = sum(calibration_is_ready(calibration.get(key)) for key in F
 )
 
 frag_start = dashboard.index("@st.fragment(")
-frag_end = dashboard.index("\\n\\n# The compact health strip", frag_start)
+frag_end = dashboard.index("\n\n# The compact health strip", frag_start)
 new_fragment = '''@st.fragment(run_every=max(1.0, float(CFG.get("visual_reader", {}).get("capture_interval_seconds", 2.0))))
 def render_frame_reading_table(frame_key: str, frame_label: str) -> None:
     """Render only a source-fresh SQLite record and never leave stale ratings visible."""
@@ -507,6 +507,17 @@ packager = packager.replace(packager_old, 'VERSION = "0.1.15-alpha"', 1)
 required_anchor = '        "platforms/visual_reader.py",\n        "platforms/visual_calibrator.py",\n'
 if packager.count(required_anchor) == 1 and '"platforms/freshness.py"' not in packager:
     packager = packager.replace(required_anchor, required_anchor + '        "platforms/freshness.py",\n', 1)
+packager_path.write_text(packager, encoding="utf-8")
+meta_anchor = '                "max_capture_age_seconds": 12.0,'
+if packager.count(meta_anchor) != 1:
+    raise RuntimeError(f"Packager freshness manifest anchor mismatch: {packager.count(meta_anchor)}")
+packager = packager.replace(
+    meta_anchor,
+    meta_anchor + ',\n                "source_timestamp_enforced_by": ["VisualReader", "E8", "Runtime", "Dashboard"]'
+        + ',\n                "future_timestamp_tolerance_seconds": 2.0'
+        + ',\n                "display_requires_sqlite_reading_id_match": True',
+    1,
+)
 packager_path.write_text(packager, encoding="utf-8")
 
 readme_path = SRC / "README_AR.md"
