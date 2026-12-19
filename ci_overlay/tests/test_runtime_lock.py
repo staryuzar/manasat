@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,8 +27,12 @@ class RuntimeLockTests(unittest.TestCase):
             path = Path(directory) / "runtime.lock"
             lock = RuntimeLock(path)
             self.assertTrue(lock.acquire())
-            path.unlink()
-            path.write_text("987654", encoding="ascii")
+            self.assertIsNotNone(lock.fd)
+            # Windows does not permit unlinking an open file. Replace the owner
+            # token through the owning descriptor to simulate lock handover.
+            os.ftruncate(lock.fd, 0)
+            os.lseek(lock.fd, 0, os.SEEK_SET)
+            os.write(lock.fd, b"987654")
             lock.release()
             self.assertEqual(path.read_text(encoding="ascii"), "987654")
 
