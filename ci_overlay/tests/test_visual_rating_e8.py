@@ -17,7 +17,7 @@ from platforms.visual_reader import classify_gauge_rating
 RATINGS = ("STRONG_SELL", "SELL", "NEUTRAL", "BUY", "STRONG_BUY")
 PALETTE = (
     (45, 55, 220),   # red
-    (30, 125, 245),  # orange
+    (30, 50, 245),   # bright red
     (155, 155, 155), # neutral gray
     (235, 150, 45),  # light blue
     (210, 70, 25),   # deep blue
@@ -122,11 +122,21 @@ class VisualRatingAndE8Tests(unittest.TestCase):
                 self.assertEqual(result["rating_status"], "CLASSIFIED", result)
                 self.assertEqual(result["rating"], expected, result)
 
-    def test_three_color_gauge_is_not_misrepresented_as_five_sectors(self):
+    def test_three_color_widget_uses_five_reference_sectors_with_color_sign_guard(self):
         image, calibration = make_gauge(3)
-        result = classify_gauge_rating(image, calibration, 180.0 - 180.0 * 0.10)
-        self.assertIsNone(result.get("rating"), result)
-        self.assertNotEqual(result.get("rating_status"), "CLASSIFIED")
+        cases = (
+            (0.10, "STRONG_SELL"),
+            (0.30, "SELL"),
+            (0.50, "NEUTRAL"),
+            (0.70, "BUY"),
+            (0.90, "STRONG_BUY"),
+        )
+        for fraction, expected in cases:
+            with self.subTest(fraction=fraction):
+                result = classify_gauge_rating(image, calibration, 180.0 - 180.0 * fraction)
+                self.assertEqual(result["rating_status"], "CLASSIFIED", result)
+                self.assertEqual(result["rating"], expected, result)
+                self.assertEqual(result["rating_reference"], "USER_PLATFORMS_FIVE_ZONE_GAUGE_ARTWORK")
 
     def test_current_reading_upserts_without_growing_history_for_tiny_changes(self):
         with tempfile.TemporaryDirectory() as directory:
