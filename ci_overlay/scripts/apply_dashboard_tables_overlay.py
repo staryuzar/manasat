@@ -22,7 +22,8 @@ replace_once(
 )
 # Add an age parser after the calibration helper, without relying on local machine timezones.
 anchor = '''    return isinstance(item, dict) and required.issubset(item)\n\n\nheartbeat_path = '''
-replacement = '''    return isinstance(item, dict) and required.issubset(item)\n\n\ndef timestamp_age_seconds(value: str | None) -> float | None:\n    if not value:\n        return None\n    try:\n        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))\n        if stamp.tzinfo is None:\n            stamp = stamp.replace(tzinfo=timezone.utc)\n        return max(0.0, (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds())\n    except (TypeError, ValueError):\n        return None\n\n\nheartbeat_path = '''
+replacement = '''    return isinstance(item, dict) and required.issubset(item)\n\n\ndef timestamp_age_seconds(value: str | None) -> float | None:\n    if not value:\n        return None\n    try:\n        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))\n        if stamp.tzinfo is None:\n            return None\n        age = (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds()
+        return age if age >= 0 else None\n    except (TypeError, ValueError):\n        return None\n\n\nheartbeat_path = '''
 replace_once(anchor, replacement, "timestamp age helper")
 
 anchor = '''ready_calibrations = sum(calibration_is_ready(calibration.get(key)) for key in FRAME_KEYS)\n\n# The compact health strip is visible regardless of the selected tab.\n'''
@@ -31,7 +32,7 @@ replacement = '''ready_calibrations = sum(calibration_is_ready(calibration.get(k
     db_age = None
     db_value = None
     if latest_reading:
-        db_stamp = latest_reading.get("source_timestamp") or latest_reading.get("processed_at")
+        db_stamp = latest_reading.get("source_timestamp")
         db_age = timestamp_age_seconds(db_stamp)
         try:
             payload = json.loads(latest_reading.get("payload_json") or "{}")
@@ -43,7 +44,9 @@ replacement = '''ready_calibrations = sum(calibration_is_ready(calibration.get(k
                 db_value = float(latest_reading["value"])
         except (TypeError, ValueError, json.JSONDecodeError):
             db_value = None
-    db_fresh = db_value is not None and db_age is not None and db_age <= max_age
+    db_fresh = (db_value is not None and db_age is not None and db_age <= min(max_age, 12.0)
+                and latest_reading.get("verification_status") == "VISUAL_VALIDATED"
+                and latest_reading.get("freshness_status") == "FRESH")
     if stable:
         value_text = f"{float(state['value']):+.4f}"
         position = state.get("position_percent")
