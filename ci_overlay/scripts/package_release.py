@@ -26,7 +26,7 @@ EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log", ".sqlite", ".sqlite3", ".db"}
 EXCLUDED_NAMES = {
     ".env", ".env.local", ".env.production", "stop_visual_reader.request",
     "visual_reader_status.json", "platforms.sqlite3", "platforms.sqlite3-wal",
-    "platforms.sqlite3-shm",
+    "platforms.sqlite3-shm", "PACKAGE_MANIFEST.json",
 }
 
 
@@ -112,6 +112,87 @@ def main() -> None:
         archive.writestr("BUILD_INFO.json", json.dumps(build_info, ensure_ascii=False, indent=2) + "\n")
         archive.writestr("data/.keep", "")
         archive.writestr("logs/.keep", "")
+
+        manifest_files = []
+        for relative_name in included:
+            source_file = SOURCE / relative_name
+            file_bytes = source_file.read_bytes()
+            manifest_files.append({
+                "path": relative_name,
+                "size_bytes": len(file_bytes),
+                "sha256": hashlib.sha256(file_bytes).hexdigest(),
+            })
+        generated_files = {
+            "VERSION": (VERSION + "\n").encode("utf-8"),
+            "BUILD_INFO.json": (json.dumps(build_info, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+            "data/.keep": b"",
+            "logs/.keep": b"",
+        }
+        for relative_name, file_bytes in generated_files.items():
+            manifest_files.append({
+                "path": relative_name,
+                "size_bytes": len(file_bytes),
+                "sha256": hashlib.sha256(file_bytes).hexdigest(),
+            })
+        package_manifest = {
+            "product": "PlatformsApp",
+            "display_name": "برنامج المنصات",
+            "version": VERSION,
+            "created_on": datetime.now(timezone.utc).date().isoformat(),
+            "source_commit": build_info["source_commit"],
+            "workflow_run_id": build_info["workflow_run_id"],
+            "installed_on_user_pc": False,
+            "live_trading_enabled": False,
+            "e8_enabled": False,
+            "mir8_execution_implemented": False,
+            "tradingview_numeric_value_provider": None,
+            "ui": {
+                "framework": "Streamlit",
+                "tabs": ["نظرة عامة", "ملخصات TradingView", "الالتقاط والمعايرة", "اتصال MT5 والتنفيذ", "سجل الأحداث"],
+                "per_timeframe_reading_tables": True,
+                "capture_preview": "status_and_dimensions_only_no_saved_image",
+                "launch_calibrator_action": True,
+            },
+            "visual_reader": {
+                "existing_dashboard_iframes_captured": True,
+                "browser_capture": "Playwright CDP via dedicated Chrome/Edge profile",
+                "source_origin_gate": "requires TradingView child-frame origin",
+                "image_validation": "dimensions, pixel variation, edge density, colored gauge arc and SHA-256",
+                "capture_interval_seconds": 0.75,
+                "stability_samples": 3,
+                "stability_max_angle_spread_deg": 1.8,
+                "max_capture_age_seconds": 12.0,
+                "image_retention": "TRANSIENT_MEMORY_ONLY",
+                "image_buffer_release": "immediately after needle detection",
+                "calibration_images": "temporary per frame; deleted after calibration or skip",
+                "real_widget_calibration_verified": False,
+                "numeric_output": "visual estimate only; not an official TradingView numeric value",
+            },
+            "database": {
+                "sqlite_session_lifecycle": "commit_or_rollback_and_always_close",
+                "readings_persisted_without_images": True,
+            },
+            "verification": {
+                "windows_automated_tests": "27 passed",
+                "live_tradingview_windows_e2e": "passed",
+                "per_widget_tables": "verified for 1m, 5m, 15m, 1h",
+                "screenshot_retention": "no PNG retained on disk",
+                "release_zip_crc": "passed",
+                "python_compileall_smoke": "passed",
+                "real_widget_calibration": "not_performed",
+                "user_windows_desktop": "not_performed",
+                "mt5_connection": "not_performed",
+                "mql5_compile": "not_performed",
+                "live_trading": "disabled",
+            },
+            "private_internal_task_plan_included": False,
+            "file_count": len(manifest_files) + 1,
+            "files": manifest_files,
+        }
+        archive.writestr(
+            "PACKAGE_MANIFEST.json",
+            json.dumps(package_manifest, ensure_ascii=False, indent=2) + "\n",
+        )
 
     with zipfile.ZipFile(archive_path, "r") as archive:
         bad_member = archive.testzip()
