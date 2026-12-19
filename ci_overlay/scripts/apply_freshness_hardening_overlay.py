@@ -79,6 +79,77 @@ new = '''            if payload.get("rating_status") != "STABLE":
 if e8.count(old) != 1:
     raise RuntimeError(f"Expected one E8 sector consistency block, found {e8.count(old)}")
 e8 = e8.replace(old, new, 1)
+# Wire source age into the generated E8 constructor and its validation method.
+old_constructor = '''    def __init__(self, db: PlatformsDB, enabled: bool = False):
+        self.db = db
+        self.enabled = enabled
+'''
+new_constructor = '''    def __init__(
+        self,
+        db: PlatformsDB,
+        enabled: bool = False,
+        max_reading_age_seconds: float = 12.0,
+    ):
+        self.db = db
+        self.enabled = enabled
+        self.max_reading_age_seconds = float(max_reading_age_seconds)
+'''
+if e8.count(old_constructor) != 1:
+    raise RuntimeError(f"E8 constructor anchor mismatch: {e8.count(old_constructor)}")
+e8 = e8.replace(old_constructor, new_constructor, 1)
+
+old_signature = '''    @staticmethod
+    def _reading_is_valid(reading: dict[str, Any] | None) -> tuple[bool, str]:
+'''
+new_signature = '''    @staticmethod
+    def _reading_is_valid(
+        reading: dict[str, Any] | None,
+        max_reading_age_seconds: float = 12.0,
+    ) -> tuple[bool, str]:
+'''
+if e8.count(old_signature) != 1:
+    raise RuntimeError(f"E8 validation signature anchor mismatch: {e8.count(old_signature)}")
+e8 = e8.replace(old_signature, new_signature, 1)
+
+old_freshness_check = '''        if reading.get("freshness_status") != "FRESH":
+            return False, "Reading is stale or freshness is unknown."
+'''
+new_freshness_check = '''        if reading.get("freshness_status") != "FRESH":
+            return False, "Reading is stale or freshness is unknown."
+        source_fresh, _source_age, source_reason = source_timestamp_is_fresh(
+            reading.get("source_timestamp"), max_reading_age_seconds
+        )
+        if not source_fresh:
+            return False, source_reason
+'''
+if e8.count(old_freshness_check) != 1:
+    raise RuntimeError(f"E8 source timestamp guard anchor mismatch: {e8.count(old_freshness_check)}")
+e8 = e8.replace(old_freshness_check, new_freshness_check, 1)
+
+old_value_check = '''        try:
+            value = float(reading["value"])
+        except (TypeError, ValueError):
+            return False, "Needle value is not numeric."
+        if not -1.0 <= value <= 1.0:
+'''
+new_value_check = '''        try:
+            value = float(reading["value"])
+        except (TypeError, ValueError):
+            return False, "Needle value is not numeric."
+        if not math.isfinite(value):
+            return False, "Needle value is not finite."
+        if not -1.0 <= value <= 1.0:
+'''
+if e8.count(old_value_check) != 1:
+    raise RuntimeError(f"E8 finite-value guard anchor mismatch: {e8.count(old_value_check)}")
+e8 = e8.replace(old_value_check, new_value_check, 1)
+
+old_validation_call = '        valid, reason = self._reading_is_valid(reading)\n'
+new_validation_call = '        valid, reason = self._reading_is_valid(reading, self.max_reading_age_seconds)\n'
+if e8.count(old_validation_call) != 1:
+    raise RuntimeError(f"E8 validation call anchor mismatch: {e8.count(old_validation_call)}")
+e8 = e8.replace(old_validation_call, new_validation_call, 1)
+
 e8_path.write_text(e8, encoding="utf-8")
 
 # Runtime computes freshness from the source timestamp on every cycle.
