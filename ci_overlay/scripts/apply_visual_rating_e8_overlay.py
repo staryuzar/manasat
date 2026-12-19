@@ -19,30 +19,36 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 reader_path = source_root / "platforms" / "visual_reader.py"
 classifier = '''RATING_ORDER = ("STRONG_SELL", "SELL", "NEUTRAL", "BUY", "STRONG_BUY")
 
+# Measured along the five colored sectors in the user's Platforms gauge artwork
+# (المنصات.docx, second reference dial image). These are normalized arc fractions,
+# not provider/API thresholds. The live widget color is used as a coarse sign guard.
+PLATFORMS_REFERENCE_SECTOR_FRACTIONS = (0.2025, 0.3975, 0.6225, 0.8025)
 
-def _gauge_lab_patch(
+
+def _gauge_hsv_patch(
     image: np.ndarray,
     center_x: float,
     center_y: float,
     angle_deg: float,
     radius: float,
-    angle_offsets: tuple[float, ...],
-    radial_offsets: tuple[float, ...],
-) -> np.ndarray | None:
+) -> tuple[int, int, int] | None:
     height, width = image.shape[:2]
     pixels = []
-    for angle_offset in angle_offsets:
+    for angle_offset in (-4.0, -3.0, -2.0, 2.0, 3.0, 4.0):
         angle = math.radians(angle_deg + angle_offset)
-        for radial_offset in radial_offsets:
+        for radial_offset in (-0.01, 0.0, 0.01):
             sample_radius = radius * (1.0 + radial_offset)
             x = int(round(center_x + sample_radius * math.cos(angle)))
             y = int(round(center_y - sample_radius * math.sin(angle)))
             if 0 <= x < width and 0 <= y < height:
                 pixels.append(image[y, x])
-    if len(pixels) < 3:
+    if len(pixels) < 6:
         return None
     median_bgr = np.median(np.asarray(pixels, dtype=np.float32), axis=0).astype(np.uint8)
-    return cv2.cvtColor(median_bgr.reshape(1, 1, 3), cv2.COLOR_BGR2LAB)[0, 0].astype(np.float32)
+    hue, saturation, value = cv2.cvtColor(
+        median_bgr.reshape(1, 1, 3), cv2.COLOR_BGR2HSV
+    )[0, 0]
+    return int(hue), int(saturation), int(value)
 
 
 def classify_gauge_rating(
@@ -50,10 +56,11 @@ def classify_gauge_rating(
     calibration: dict[str, Any],
     needle_angle_deg: float,
 ) -> dict[str, Any]:
-    """Classify the needle from five distinct, ordered color sectors on the rendered arc.
+    """Apply the five-zone boundaries measured from the user's visual gauge reference.
 
-    No fixed numeric rating thresholds are invented. If the five sectors cannot
-    be proven from the captured pixels, the rating is left unavailable.
+    The live TradingView arc is checked for its broad sell/neutral/buy color
+    direction. Strong-vs-ordinary sectors use the five colored sections and
+    their measured normalized positions from the Platforms reference artwork.
     """
     try:
         height, width = image.shape[:2]
@@ -69,91 +76,54 @@ def classify_gauge_rating(
     if mean_arc_radius <= 12 or abs(end_angle - start_angle) < 30:
         return {"rating": None, "rating_status": "INVALID_ARC_GEOMETRY"}
 
-    # The live TradingView arc is a narrow outer band; sample at the calibrated 96% radius.
-    sample_radius = mean_arc_radius * 0.96
-    features: list[np.ndarray] = []
-    fractions: list[float] = []
-    for fraction in np.linspace(0.015, 0.985, 121):
-        angle = start_angle + float(fraction) * (end_angle - start_angle)
-        lab = _gauge_lab_patch(
-            image, center_x, center_y, angle, sample_radius,
-            (-1.4, -0.7, 0.0, 0.7, 1.4), (-0.015, 0.0, 0.015),
-        )
-        if lab is not None:
-            features.append(lab)
-            fractions.append(float(fraction))
+    fraction = (needle_angle_deg - start_angle) / (end_angle - start_angle)
+    if fraction < 0.0 or fraction > 1.0:
+        return {"rating": None, "rating_status": "NEEDLE_OUTSIDE_CALIBRATED_ARC"}
 
-    if len(features) < 70:
-        return {"rating": None, "rating_status": "ARC_COLOR_SUPPORT_LOW"}
-
-    samples = np.asarray(features, dtype=np.float32)
-    try:
-        cv2.setRNGSeed(1729)
-        criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 0.2)
-        _, labels, centers = cv2.kmeans(samples, 5, None, criteria, 5, cv2.KMEANS_PP_CENTERS)
-    except cv2.error:
-        return {"rating": None, "rating_status": "ARC_COLOR_CLUSTER_FAILED"}
-
-    labels = labels.reshape(-1)
-    fraction_array = np.asarray(fractions, dtype=np.float32)
-    means: list[tuple[float, int]] = []
-    counts = [int(np.count_nonzero(labels == cluster_id)) for cluster_id in range(5)]
-    if any(count < 6 for count in counts):
-        return {
-            "rating": None,
-            "rating_status": "FIVE_SECTORS_NOT_CONFIRMED",
-            "arc_cluster_counts": counts,
-            "arc_sample_radius_ratio": 0.96,
-        }
-    for cluster_id in range(5):
-        selected = fraction_array[labels == cluster_id]
-        means.append((float(np.mean(selected)), cluster_id))
-
-    pair_distances = [
-        float(np.linalg.norm(centers[a] - centers[b]))
-        for a in range(5) for b in range(a + 1, 5)
-    ]
-    if not pair_distances or min(pair_distances) < 12.0:
-        return {"rating": None, "rating_status": "FIVE_DISTINCT_COLORS_NOT_CONFIRMED"}
-
-    ordered_clusters = [cluster_id for _, cluster_id in sorted(means)]
-    cluster_rank = {cluster_id: rank for rank, cluster_id in enumerate(ordered_clusters)}
-    sequence = np.asarray([cluster_rank[int(label)] for label in labels], dtype=np.int16)
-    smoothed = [
-        int(np.median(sequence[max(0, index - 2):min(len(sequence), index + 3)]))
-        for index in range(len(sequence))
-    ]
-    transitions = sum(left != right for left, right in zip(smoothed, smoothed[1:]))
-    if transitions < 4 or transitions > 6:
-        return {
-            "rating": None,
-            "rating_status": "FIVE_ORDERED_SECTORS_NOT_CONFIRMED",
-            "arc_color_transitions": int(transitions),
-        }
-
-    target_lab = _gauge_lab_patch(
-        image, center_x, center_y, needle_angle_deg, sample_radius,
-        (-4.0, -3.0, -2.0, 2.0, 3.0, 4.0), (-0.02, 0.0, 0.02),
+    hsv = _gauge_hsv_patch(
+        image, center_x, center_y, needle_angle_deg, mean_arc_radius * 0.96
     )
-    if target_lab is None:
+    if hsv is None:
         return {"rating": None, "rating_status": "NEEDLE_SECTOR_COLOR_UNAVAILABLE"}
 
-    distances = np.linalg.norm(centers - target_lab, axis=1)
-    nearest = np.argsort(distances)
-    winner = int(nearest[0])
-    separation = float(distances[nearest[1]] - distances[nearest[0]])
-    if separation < 5.0:
+    hue, saturation, value = hsv
+    if saturation < 65:
+        observed_direction = "NEUTRAL"
+    elif hue < 15 or hue > 170:
+        observed_direction = "SELL"
+    elif 90 <= hue <= 140:
+        observed_direction = "BUY"
+    else:
         return {
             "rating": None,
-            "rating_status": "AMBIGUOUS_RATING_BOUNDARY",
-            "rating_color_margin_lab": round(separation, 3),
+            "rating_status": "UNKNOWN_TRADINGVIEW_ARC_COLOR",
+            "observed_hsv": [hue, saturation, value],
         }
 
+    if fraction < PLATFORMS_REFERENCE_SECTOR_FRACTIONS[1]:
+        expected_direction = "SELL"
+    elif fraction < PLATFORMS_REFERENCE_SECTOR_FRACTIONS[2]:
+        expected_direction = "NEUTRAL"
+    else:
+        expected_direction = "BUY"
+    if observed_direction != expected_direction:
+        return {
+            "rating": None,
+            "rating_status": "ARC_DIRECTION_MISMATCH",
+            "expected_direction": expected_direction,
+            "observed_direction": observed_direction,
+            "observed_hsv": [hue, saturation, value],
+        }
+
+    sector_index = sum(fraction >= boundary for boundary in PLATFORMS_REFERENCE_SECTOR_FRACTIONS)
     return {
-        "rating": RATING_ORDER[cluster_rank[winner]],
+        "rating": RATING_ORDER[sector_index],
         "rating_status": "CLASSIFIED",
-        "rating_color_margin_lab": round(separation, 3),
-        "arc_color_transitions": int(transitions),
+        "rating_reference": "USER_PLATFORMS_FIVE_ZONE_GAUGE_ARTWORK",
+        "rating_sector_fraction": round(float(fraction), 5),
+        "rating_boundary_fractions": list(PLATFORMS_REFERENCE_SECTOR_FRACTIONS),
+        "rating_color_guard": observed_direction,
+        "observed_hsv": [hue, saturation, value],
     }
 
 
