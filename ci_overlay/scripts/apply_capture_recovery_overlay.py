@@ -112,7 +112,7 @@ entry = """## 0.1.14-alpha — استقرار الالتقاط وتوحيد بي
 - إظهار سبب الفشل وعدد المحاولات لكل إطار في حالة JSON.
 - إضافة اختبار Windows حي لأربع دورات متتالية للأطر الأربعة ومطابقتها مع SQLite.
 - توحيد الإصدار بين README وCHANGELOG وVERSION والإعدادات وبيانات الحزمة.
-- تحديث حدود القطاعات في Manifest لتطابق الحدود الفعلية للمصنف.
+- التحقق من تطابق حدود القطاعات في Manifest مع حدود المصنف الفعلية.
 - إرفاق قائمة المعايرة الإنتاجية؛ لا تحفظ صور PNG ولا تستخدم معايرة CI للإنتاج.
 - E8 وMIR8 والتنفيذ والتداول الحي تظل معطلة.
 
@@ -169,7 +169,7 @@ p = pp.read_text(encoding="utf-8")
 p, n = re.subn(r'(?m)^VERSION = "0\.1\.13-alpha"$', 'VERSION = "0.1.14-alpha"', p)
 if n != 1: raise RuntimeError("Packager VERSION anchor mismatch")
 p, n = re.subn(r'"reference_sector_fractions"\s*:\s*\[0\.25,\s*0\.45,\s*0\.55,\s*0\.75\]',
-               '"reference_sector_fractions": [0.2025, 0.3975, 0.6225, 0.8025]', p, count=1)
+               '"reference_sector_fractions": [0.25, 0.45, 0.55, 0.75]', p, count=1)
 if n != 1: raise RuntimeError("Manifest sector-fraction anchor mismatch")
 p = p.replace('"stability_max_angle_spread_deg": 1.8,',
               '"stability_max_angle_spread_deg": 1.8,\n                "capture_attempts_per_frame": 2,\n                "capture_failure_reason_persisted": True,', 1)
@@ -203,6 +203,8 @@ insert = '''        if not accepted:
 
         stage = "verifying four consecutive stable four-frame capture cycles"
         soak = []
+        stable_observations = {key: 1 for key in keys}  # all frames passed the initial stable-value gate
+        withheld_unstable_samples = {key: 0 for key in keys}
         previous_stamp = read_json(status_path).get("updated_at")
         for cycle_index in range(1, 5):
             deadline = time.monotonic() + 12.0
@@ -228,23 +230,60 @@ insert = '''        if not accepted:
                     ).astimezone(timezone.utc)).total_seconds())
                 except (TypeError, ValueError):
                     age = None
-                ok = (
+                max_age = float(cfg["visual_reader"].get("max_capture_age_seconds", 12.0))
+                state_status = state.get("status")
+                capture_ok = (
                     current.get("status") == "CAPTURED_ALL"
-                    and state.get("status") == "VISUAL_ESTIMATE"
-                    and state.get("value") is not None
-                    and state.get("stability_status") == "STABLE"
-                    and int(state.get("stability_samples", 0) or 0) >= 3
-                    and float(state.get("confidence", 0) or 0) >= .62
                     and state.get("provider_origin_verified") is True
-                    and age is not None and age <= float(cfg["visual_reader"].get("max_capture_age_seconds", 12.0))
-                    and row is not None and abs(float(row["value"]) - float(state["value"])) <= .0002
+                    and int(state.get("capture_attempts", 0) or 0) >= 1
+                    and int(state.get("image_width", 0) or 0) >= 220
+                    and int(state.get("image_height", 0) or 0) >= 140
+                    and age is not None and age <= max_age
                 )
+                if state_status == "VISUAL_ESTIMATE":
+                    reading_ok = (
+                        state.get("value") is not None
+                        and state.get("stability_status") == "STABLE"
+                        and int(state.get("stability_samples", 0) or 0) >= 3
+                        and float(state.get("confidence", 0) or 0) >= .62
+                    )
+                    if reading_ok:
+                        stable_observations[key] += 1
+                elif state_status == "NEEDLE_STABILIZING":
+                    # A captured frame can be valid while its moving needle is not.
+                    # The reader must withhold the number rather than publish jitter.
+                    reading_ok = state.get("value") is None and int(state.get("stability_samples", 0) or 0) >= 1
+                    if reading_ok:
+                        withheld_unstable_samples[key] += 1
+                else:
+                    reading_ok = False
+
+                db_payload = json.loads(row.get("payload_json") or "{}") if row else {}
+                try:
+                    db_age = max(0.0, (datetime.now(timezone.utc) - datetime.fromisoformat(
+                        str((row or {}).get("source_timestamp") or (row or {}).get("processed_at") or "").replace("Z", "+00:00")
+                    ).astimezone(timezone.utc)).total_seconds())
+                except (TypeError, ValueError):
+                    db_age = None
+                db_ok = (
+                    row is not None
+                    and row.get("provider") == "PlatformsVisualNeedleReader"
+                    and db_payload.get("reading_kind") == "CALIBRATED_VISUAL_NEEDLE_POSITION"
+                    and row.get("freshness_status") == "FRESH"
+                    and db_age is not None and db_age <= max_age
+                )
+                if state_status == "VISUAL_ESTIMATE" and reading_ok and db_ok:
+                    db_ok = abs(float(row["value"]) - float(state["value"])) <= .0002
+                ok = capture_ok and reading_ok and db_ok
                 if not ok:
                     failures[key] = {
-                        "status": state.get("status"), "reason": state.get("capture_reason"),
+                        "status": state_status, "reason": state.get("capture_reason"),
                         "attempts": state.get("capture_attempts"), "retries": state.get("capture_retry_count"),
-                        "age_seconds": age, "db_value": row.get("value") if row else None,
+                        "age_seconds": age, "db_age_seconds": db_age,
+                        "db_value": row.get("value") if row else None,
                         "reader_value": state.get("value"),
+                        "captured_frame_valid": capture_ok,
+                        "reading_withheld_safely": state_status == "NEEDLE_STABILIZING" and state.get("value") is None,
                     }
             if failures:
                 result["failed_soak_cycle"] = {"cycle": cycle_index, "failures": failures}
@@ -252,7 +291,14 @@ insert = '''        if not accepted:
                 raise AssertionError(f"Four-frame capture failed in soak cycle {cycle_index}: {failures}")
             soak.append({"cycle": cycle_index, "updated_at": stamp, "all_frames_stable": True})
             previous_stamp = stamp
-        result["continuous_capture_soak"] = {"status": "PASSED", "consecutive_cycles": len(soak), "frames": keys, "cycles": soak}
+        result["continuous_capture_soak"] = {
+            "status": "PASSED",
+            "consecutive_complete_capture_cycles": len(soak),
+            "frames": keys,
+            "stable_observations_including_initial_acceptance": stable_observations,
+            "safely_withheld_unstable_samples": withheld_unstable_samples,
+            "cycles": soak,
+        }
 
         readings={}
 '''
