@@ -83,7 +83,7 @@ jobs:
         run: python -m compileall -q platforms ui tests
       - name: Run unit, visual-refinement and synthetic CDP tests
         working-directory: _ci_source
-        run: python -m pytest -q
+        run: python -m pytest -q --junitxml=test-results.xml
       - name: End-to-end real TradingView to visual number to SQLite and dashboard on Windows
         working-directory: _ci_source
         env:
