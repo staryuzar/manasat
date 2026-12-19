@@ -441,7 +441,7 @@ def patch_version_and_requirements() -> None:
     packager = ROOT / "ci_overlay" / "scripts" / "package_release.py"
     packager_text = packager.read_text(encoding="utf-8")
     updated_packager, version_matches = re.subn(
-        r'VERSION = "0\\.1\\.(?:13|15)-alpha"',
+        r'VERSION = "0\.1\.(?:13|15)-alpha"',
         'VERSION = "0.1.16-alpha"',
         packager_text,
         count=1,
