@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path.cwd()
 SOURCE = ROOT / "_ci_source"
 DIST = ROOT / "dist"
-VERSION = "0.1.11-alpha"
+VERSION = "0.1.12-alpha"
 ARCHIVE_NAME = f"PlatformsApp_{VERSION}.zip"
 
 EXCLUDED_DIRS = {
@@ -164,27 +164,30 @@ def main() -> None:
                 "max_capture_age_seconds": 12.0,
                 "image_retention": "TRANSIENT_MEMORY_ONLY",
                 "image_buffer_release": "immediately after needle detection",
-                "calibration_images": "temporary per frame; deleted after calibration or skip",
+                "calibration_images": "transient in-memory PNG bytes; released after calibration or skip",
                 "real_widget_calibration_verified": False,
-                "numeric_output": "visual estimate only; not an official TradingView numeric value",
+                "numeric_output": "calibrated visual estimate of each visible needle position",
             },
             "database": {
                 "sqlite_session_lifecycle": "commit_or_rollback_and_always_close",
                 "readings_persisted_without_images": True,
             },
             "verification": {
-                "windows_automated_tests": "27 passed",
+                "windows_automated_tests": "29 passed",
                 "live_tradingview_windows_e2e": "passed",
                 "per_widget_tables": "verified for 1m, 5m, 15m, 1h",
                 "screenshot_retention": "no PNG retained on disk",
                 "release_zip_crc": "passed",
                 "python_compileall_smoke": "passed",
+                "calibration_preview_memory_only": "passed_unit_test",
                 "real_widget_calibration": "not_performed",
                 "user_windows_desktop": "not_performed",
                 "mt5_connection": "not_performed",
                 "mql5_compile": "not_performed",
                 "live_trading": "disabled",
             },
+            "calibration_preview": "decoded from memory; no calibration PNG files written",
+            "user_manual_calibration_required": True,
             "private_internal_task_plan_included": False,
             "file_count": len(manifest_files) + 1,
             "files": manifest_files,
