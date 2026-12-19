@@ -945,6 +945,7 @@ Design:
 - Each frame requires three stable samples and a verified TradingView child-frame origin.
 - Live captures and calibration previews are decoded from transient memory; no PNG files are written or retained.
 - One current reading record per frame is shared by the dashboard and E8; change-driven history limits SQLite growth.
+- E8 evaluates each timeframe independently; no cross-timeframe confirmation gate is applied. The policy for opposite strong signals remains inactive until approved.
 
 Release and safety:
 - E8 remains disabled by default pending production calibration and strategy policy review.
