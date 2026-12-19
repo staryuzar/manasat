@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
@@ -70,6 +71,27 @@ def main() -> None:
     missing = [name for name in required if not (SOURCE / name).is_file()]
     if missing:
         raise SystemExit(f"Required release files are missing: {missing}")
+
+    junit_path = SOURCE / "test-results.xml"
+    if not junit_path.is_file():
+        raise SystemExit("Missing Windows pytest JUnit report; refusing to package an unverified build.")
+    try:
+        junit_root = ET.parse(junit_path).getroot()
+        suites = list(junit_root.iter("testsuite"))
+        if junit_root.tag == "testsuite":
+            suites = [junit_root]
+        total_tests = sum(int(suite.attrib.get("tests", "0")) for suite in suites)
+        failures = sum(int(suite.attrib.get("failures", "0")) for suite in suites)
+        errors = sum(int(suite.attrib.get("errors", "0")) for suite in suites)
+        skipped = sum(int(suite.attrib.get("skipped", "0")) for suite in suites)
+    except (ET.ParseError, OSError, ValueError) as exc:
+        raise SystemExit(f"Could not read Windows pytest JUnit report: {exc}")
+    passed_tests = total_tests - failures - errors - skipped
+    if total_tests <= 0 or failures or errors or passed_tests < 0:
+        raise SystemExit(
+            f"Windows automated tests are not clean: total={total_tests}, "
+            f"passed={passed_tests}, failures={failures}, errors={errors}, skipped={skipped}"
+        )
 
     DIST.mkdir(parents=True, exist_ok=True)
     archive_path = DIST / ARCHIVE_NAME
@@ -173,7 +195,8 @@ def main() -> None:
                 "readings_persisted_without_images": True,
             },
             "verification": {
-                "windows_automated_tests": "29 passed",
+                "windows_automated_tests": f"{passed_tests} passed",
+                "windows_automated_tests_skipped": skipped,
                 "live_tradingview_windows_e2e": "passed",
                 "per_widget_tables": "verified for 1m, 5m, 15m, 1h",
                 "screenshot_retention": "no PNG retained on disk",
