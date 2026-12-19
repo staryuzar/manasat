@@ -403,6 +403,11 @@ def patch_version_and_requirements() -> None:
 
     readme = SRC / "README_AR.md"
     readme_text = readme.read_text(encoding="utf-8").replace("0.1.15-alpha", "0.1.16-alpha")
+    old_tabs = "واجهة مستقلة باستخدام Streamlit، مقسمة إلى خمس تبويبات: نظرة عامة، ملخصات TradingView، الالتقاط والمعايرة، اتصال MT5 والتنفيذ، وسجل الأحداث."
+    new_tabs = "واجهة مستقلة باستخدام Streamlit، مقسمة إلى خمس تبويبات: الملخص التنفيذي، تفاصيل النظام، المعايرة والالتقاط، اتصال MT5، وسجل الأحداث. تعرض الصفحة الأولى ملخصات TradingView الأربعة في شبكة 2×2، مع جدول قراءة مستقل تحت كل عداد."
+    if readme_text.count(old_tabs) != 1:
+        raise RuntimeError("README_AR dashboard tab description anchor mismatch.")
+    readme_text = readme_text.replace(old_tabs, new_tabs, 1)
     readme_text += (
         "\n\n## تحديث لوحة التحكم وتوافق بيئة Windows\n\n"
         "- أصبحت صفحة الملخص التنفيذي هي الصفحة الأولى، وتعرض أربعة ملخصات TradingView الأصلية في شبكة 2×2، "
