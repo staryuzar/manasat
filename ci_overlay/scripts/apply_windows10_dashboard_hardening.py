@@ -322,6 +322,14 @@ def patch_runtime() -> None:
     path.write_text(source, encoding="utf-8")
 
 
+def patch_windows_powershell_encoding() -> None:
+    """Windows PowerShell 5.1 needs a BOM to decode UTF-8 Arabic script files."""
+    for name in ("Start_Platforms.ps1", "Stop_Platforms.ps1"):
+        path = SRC / name
+        text = path.read_text(encoding="utf-8-sig")
+        path.write_bytes(b"\\xef\\xbb\\xbf" + text.encode("utf-8"))
+
+
 def patch_version_and_requirements() -> None:
     requirements = SRC / "requirements.txt"
     requirements.write_text(
@@ -395,6 +403,7 @@ def main() -> None:
         raise SystemExit(f"Missing assembled application source: {SRC}")
     patch_dashboard()
     patch_runtime()
+    patch_windows_powershell_encoding()
     patch_version_and_requirements()
     compile(
         (SRC / "ui" / "dashboard.py").read_text(encoding="utf-8"),
