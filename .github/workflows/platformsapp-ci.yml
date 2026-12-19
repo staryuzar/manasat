@@ -43,7 +43,11 @@ jobs:
           $ErrorActionPreference = 'Stop'
           python ci_overlay/scripts/apply_reader_quality_overlay.py
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply visual reader quality overlay.' }
+          python ci_overlay/scripts/apply_ephemeral_capture_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to apply in-memory ephemeral capture overlay.' }
+          Copy-Item 'ci_overlay/tests/test_ephemeral_capture.py' '_ci_source/tests/test_ephemeral_capture.py' -Force
           Copy-Item 'ci_overlay/tests/test_visual_reader_stability.py' '_ci_source/tests/test_visual_reader_stability.py' -Force
+          Copy-Item 'ci_overlay/tests/test_ephemeral_capture.py' '_ci_source/tests/test_ephemeral_capture.py' -Force
           Copy-Item 'ci_overlay/tests/test_visual_reader_stress.py' '_ci_source/tests/test_visual_reader_stress.py' -Force
           Copy-Item 'ci_overlay/tests/live_tradingview_windows.py' '_ci_source/tests/live_tradingview_windows.py' -Force
           python ci_overlay/scripts/apply_dashboard_tables_overlay.py
@@ -91,8 +95,9 @@ jobs:
             _ci_source/platforms/visual_reader.py
             _ci_source/platforms/visual_calibrator.py
             _ci_source/config/platforms.toml
-            _ci_source/data/live_capture/**
-            _ci_source/data/visual_reader/captures/**
+            _ci_source/data/live_capture/*.log
+            _ci_source/data/live_capture/*.json
+            _ci_source/data/visual_reader_status.json
             _ci_source/data/visual_reader_status.json
             _ci_source/data/platforms.sqlite3
             _ci_source/config/gauge_calibration.json
