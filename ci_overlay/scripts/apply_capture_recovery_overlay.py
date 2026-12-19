@@ -203,8 +203,13 @@ insert = '''        if not accepted:
 
         stage = "verifying four consecutive stable four-frame capture cycles"
         soak = []
-        stable_observations = {key: 1 for key in keys}  # all frames passed the initial stable-value gate
+        stable_observations = {key: 0 for key in keys}
         withheld_unstable_samples = {key: 0 for key in keys}
+        withheld_detection_samples = {key: 0 for key in keys}
+        safely_withheld_statuses = {
+            "NEEDLE_NOT_FOUND", "AMBIGUOUS_NEEDLE", "LOW_SUPPORT",
+            "NEEDLE_OUTSIDE_CALIBRATED_SCALE", "LOW_CONFIDENCE",
+        }
         previous_stamp = read_json(status_path).get("updated_at")
         for cycle_index in range(1, 5):
             deadline = time.monotonic() + 12.0
@@ -255,6 +260,12 @@ insert = '''        if not accepted:
                     reading_ok = state.get("value") is None and int(state.get("stability_samples", 0) or 0) >= 1
                     if reading_ok:
                         withheld_unstable_samples[key] += 1
+                elif state_status in safely_withheld_statuses:
+                    # Temporary visual ambiguity is acceptable only as a null value;
+                    # a fresh last-stable DB row is retained only within max_age.
+                    reading_ok = state.get("value") is None
+                    if reading_ok:
+                        withheld_detection_samples[key] += 1
                 else:
                     reading_ok = False
 
@@ -291,12 +302,17 @@ insert = '''        if not accepted:
                 raise AssertionError(f"Four-frame capture failed in soak cycle {cycle_index}: {failures}")
             soak.append({"cycle": cycle_index, "updated_at": stamp, "all_frames_stable": True})
             previous_stamp = stamp
+        never_stable = {key: count for key, count in stable_observations.items() if count < 1}
+        if never_stable:
+            result["frames_without_any_stable_soak_reading"] = never_stable
+            raise AssertionError(f"Frames never recovered a stable visual reading during the four-cycle soak: {never_stable}")
         result["continuous_capture_soak"] = {
             "status": "PASSED",
             "consecutive_complete_capture_cycles": len(soak),
             "frames": keys,
-            "stable_observations_including_initial_acceptance": stable_observations,
+            "stable_observations_during_soak": stable_observations,
             "safely_withheld_unstable_samples": withheld_unstable_samples,
+            "safely_withheld_detection_samples": withheld_detection_samples,
             "cycles": soak,
         }
 
