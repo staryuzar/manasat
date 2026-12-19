@@ -30,12 +30,12 @@
 - نجح اختبار Windows الحي من TradingView إلى القراءة المستقرة إلى SQLite والجداول الأربعة.
 - فُحصت حزمة ZIP: CRC سليم، 41 ملفًا بأسماء فريدة، ولا تحتوي صورًا أو قواعد بيانات أو سجلات تشغيل أو متطلبات اختبار تطوير.
 - عدد ملفات المصدر المضمنة: 36.
-- حجم ZIP: **65,741 بايت**.
-- SHA-256: `559190467898d235c36ae9d1d63a9266e8375339a2b9f463e6d9531889d584b7`.
+- حجم ZIP: **65,881 بايت**.
+- SHA-256: `930ab38dac088ad272a66489123e7b06dd70d31ad2978cb07e704f826208220c`.
 
-رابط تشغيل Windows واختباراته: [GitHub Actions run #50507578753](https://github.com/staryuzar/manasat/actions/runs/50507578753).
+رابط تشغيل Windows واختباراته: [GitHub Actions run #50508196503](https://github.com/staryuzar/manasat/actions/runs/50508196503).
 
-حزمة التنزيل وملفات التحقق: [Artifacts في التشغيل الأخير](https://github.com/staryuzar/manasat/actions/runs/50507578753#artifacts).
+حزمة التنزيل وملفات التحقق: [Artifacts في التشغيل الأخير](https://github.com/staryuzar/manasat/actions/runs/50508196503#artifacts).
 
 ## التثبيت والقيود
 
