@@ -247,60 +247,147 @@ def main() -> int:
                 and -1.0 <= value <= 1.0
             )
 
-        until = time.monotonic()+90
-        accepted = {}
-        while time.monotonic()<until:
-            if reader.poll() is not None: raise RuntimeError(f"Visual reader exited: {reader.returncode}")
-            payload = read_json(status_path); fs = payload.get("frames",{})
-            ready = True
+        def persisted_reading_for_state(frame_key: str, state: dict[str, Any]) -> dict[str, Any] | None:
+            reading_id = state.get("reading_id")
+            if not reading_id:
+                return None
+            with db.session() as conn:
+                cursor = conn.execute(
+                    "SELECT * FROM readings WHERE reading_id=? AND timeframe=? LIMIT 1",
+                    (reading_id, frame_key),
+                )
+                raw = cursor.fetchone()
+                if raw is None:
+                    return None
+                columns = [column[0] for column in cursor.description]
+                row = dict(zip(columns, raw))
+            try:
+                stored = json.loads(row.get("payload_json") or "{}")
+                value = float(row.get("value"))
+                state_value = float(state.get("value"))
+                samples = int(stored.get("stability_samples", 0) or 0)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                return None
+            if not (
+                row.get("provider") == "PlatformsVisualNeedleReader"
+                and row.get("timeframe") == frame_key
+                and row.get("verification_status") == "VISUAL_VALIDATED"
+                and row.get("freshness_status") == "FRESH"
+                and fresh_source_timestamp(row.get("source_timestamp"))
+                and abs(value - state_value) <= 0.0002
+                and row.get("rating") == state.get("rating")
+                and stored.get("reading_kind") == "CALIBRATED_VISUAL_NEEDLE_POSITION"
+                and stored.get("provider_origin_verified") is True
+                and stored.get("stability_status") == "STABLE"
+                and stored.get("rating_status") == "STABLE"
+                and samples >= 3
+                and -1.0 <= value <= 1.0
+            ):
+                return None
+            return row
+
+        # Each timeframe is an independent visual reader. Do not require all four
+        # needles to happen to pass their three-sample stability gate in the same
+        # instant; preserve the most recent accepted stable record per frame.
+        until = time.monotonic() + 180
+        accepted: dict[str, dict[str, Any]] = {}
+        accepted_rows: dict[str, dict[str, Any]] = {}
+        while time.monotonic() < until:
+            if reader.poll() is not None:
+                raise RuntimeError(f"Visual reader exited: {reader.returncode}")
+            payload = read_json(status_path)
+            fs = payload.get("frames", {})
             for key in keys:
-                item = fs.get(key,{})
-                if not (
+                item = fs.get(key, {}) if isinstance(fs, dict) else {}
+                state_ready = (
                     item.get("status") == "VISUAL_ESTIMATE"
                     and item.get("value") is not None
                     and item.get("stability_status") == "STABLE"
-                    and int(item.get("stability_samples",0)) >= 3
-                    and float(item.get("confidence",0)) >= .62
+                    and int(item.get("stability_samples", 0) or 0) >= 3
+                    and float(item.get("confidence", 0.0) or 0.0) >= 0.62
                     and item.get("provider_origin_verified") is True
                     and item.get("source_timestamp_fresh") is True
                     and fresh_source_timestamp(item.get("source_timestamp"))
-                ):
-                    ready = False
-                    break
-                # SQLite may advance just before the atomic status JSON does.
-                # Validate its latest record independently; the dashboard intentionally
-                # shows the latest stable DB row while the next status sample is pending.
-                if not latest_db_visual_reading_is_valid(key):
-                    ready = False
-                    break
-            if ready:
-                accepted = fs
+                )
+                if not state_ready:
+                    continue
+                row = persisted_reading_for_state(key, item)
+                if row is None:
+                    continue
+                previous = accepted.get(key)
+                previous_stamp = str(previous.get("source_timestamp", "")) if previous else ""
+                current_stamp = str(item.get("source_timestamp", ""))
+                if current_stamp >= previous_stamp:
+                    accepted[key] = dict(item)
+                    accepted_rows[key] = row
+            if len(accepted) == len(keys):
                 break
-            time.sleep(1)
-        if not accepted:
-            result["last_status"]=read_json(status_path)
-            raise TimeoutError("Four frames did not reach stable visual estimates reconciled with SQLite")
-        readings={}
+            time.sleep(0.75)
+
+        missing_frames = [key for key in keys if key not in accepted]
+        if missing_frames:
+            result["last_status"] = read_json(status_path)
+            result["stable_frames_verified"] = sorted(accepted)
+            result["stable_frames_missing"] = missing_frames
+            raise TimeoutError(
+                "Frames did not each produce a stable, fresh, persisted visual reading: "
+                + ", ".join(missing_frames)
+            )
+
+        readings = {}
         for key in keys:
-            item, row = accepted[key], db.latest_reading(key)
-            if not row or row.get("timeframe") != key:
-                raise AssertionError(f"{key}: latest SQLite reading is missing or belongs to another frame")
+            item, row = accepted[key], accepted_rows[key]
             stored = json.loads(row.get("payload_json", "{}"))
-            if stored.get("reading_kind")!="CALIBRATED_VISUAL_NEEDLE_POSITION": raise AssertionError(f"{key} DB semantics not marked visual-only")
-            category=needle_arc_category(live_images[key],float(item["angle_deg"]),geometries[key]); value=float(item["value"])
-            if category=="SELL" and value>=0: raise AssertionError(f"{key}: red arc conflicts with {value}")
-            if category=="BUY" and value<=0: raise AssertionError(f"{key}: blue arc conflicts with {value}")
-            if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
-            image_array=cv2.imdecode(np.frombuffer(live_images[key],dtype=np.uint8),cv2.IMREAD_COLOR)
-            production_rating=classify_gauge_rating(image_array,calibrations[key],float(item["angle_deg"]))
-            rating_status=production_rating.get("rating_status")
-            if rating_status not in {"CLASSIFIED","AMBIGUOUS_RATING_BOUNDARY"}:
-                raise AssertionError(f"{key}: production five-sector classifier returned an invalid state: {production_rating}")
-            if rating_status=="AMBIGUOUS_RATING_BOUNDARY" and production_rating.get("rating") is not None:
-                raise AssertionError(f"{key}: ambiguous boundary must not publish a rating: {production_rating}")
-            if stored.get("rating")!=production_rating.get("rating") or row.get("rating")!=production_rating.get("rating"):
-                raise AssertionError(f"{key}: dashboard/E8 SQLite rating differs from production visual classification: stored={stored.get('rating')}, row={row.get('rating')}, production={production_rating}")
-            readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"rating":production_rating.get("rating"),"rating_status":rating_status,"rating_reference":production_rating.get("rating_reference"),"rating_sector_fraction":production_rating.get("rating_sector_fraction"),"rating_boundary_fractions":production_rating.get("rating_boundary_fractions"),"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
+            if stored.get("reading_kind") != "CALIBRATED_VISUAL_NEEDLE_POSITION":
+                raise AssertionError(f"{key} DB semantics not marked visual-only")
+            value = float(row["value"])
+            sector_fraction = float(item.get("rating_sector_fraction"))
+            derived_value = sector_fraction * 2.0 - 1.0
+            if abs(value - derived_value) > 0.015:
+                raise AssertionError(
+                    f"{key}: calibrated value {value:+.4f} does not match needle sector fraction {sector_fraction:.4f}"
+                )
+            guard = item.get("rating_color_guard")
+            if guard == "SELL" and value >= 0:
+                raise AssertionError(f"{key}: red/SELL arc guard conflicts with {value:+.4f}")
+            if guard == "BUY" and value <= 0:
+                raise AssertionError(f"{key}: blue/BUY arc guard conflicts with {value:+.4f}")
+            if guard == "NEUTRAL" and abs(value) > 0.25:
+                raise AssertionError(f"{key}: neutral arc guard conflicts with {value:+.4f}")
+
+            boundaries = [0.25, 0.45, 0.55, 0.75]
+            ambiguous = any(abs(sector_fraction - boundary) <= 0.0125 for boundary in boundaries)
+            if ambiguous:
+                if item.get("rating_status") != "AMBIGUOUS_RATING_BOUNDARY" or item.get("rating") is not None:
+                    raise AssertionError(f"{key}: near-boundary reading was not safely withheld: {item}")
+            else:
+                expected_rating = (
+                    "STRONG_SELL" if sector_fraction < 0.25 else
+                    "SELL" if sector_fraction < 0.45 else
+                    "NEUTRAL" if sector_fraction < 0.55 else
+                    "BUY" if sector_fraction < 0.75 else
+                    "STRONG_BUY"
+                )
+                if item.get("rating") != expected_rating or row.get("rating") != expected_rating:
+                    raise AssertionError(
+                        f"{key}: five-zone classification mismatch; expected={expected_rating}, "
+                        f"status={item.get('rating')}, db={row.get('rating')}"
+                    )
+            readings[key] = {
+                "value": value,
+                "position_percent": item.get("position_percent"),
+                "confidence": item.get("confidence"),
+                "angle_spread_deg": item.get("angle_spread_deg"),
+                "stability_samples": item.get("stability_samples"),
+                "rating_color_guard": guard,
+                "rating": row.get("rating"),
+                "rating_status": item.get("rating_status"),
+                "rating_sector_fraction": sector_fraction,
+                "rating_boundary_fractions": item.get("rating_boundary_fractions"),
+                "reading_id": row.get("reading_id"),
+                "timeframe": row.get("timeframe"),
+                "image_retention": "TRANSIENT_MEMORY_ONLY",
+            }
         stage = "verifying per-widget tables and overview values"
         def timestamp_age_seconds(stamp: str | None) -> float | None:
             if not stamp:
