@@ -11,7 +11,7 @@ class ExecutiveDashboardLayoutTests(unittest.TestCase):
         self.assertIn('["الملخص التنفيذي", "تفاصيل النظام"', source)
         self.assertIn("with widgets_tab:", source)
         self.assertIn("for start in (0, 2):", source)
-        self.assertIn("components.html(", source)
+        self.assertIn("st.iframe(", source)
         self.assertIn('render_frame_reading_table(key, frame["label_ar"])', source)
         self.assertIn("render_executive_kpis()", source)
 
