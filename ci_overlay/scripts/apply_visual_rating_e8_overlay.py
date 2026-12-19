@@ -415,6 +415,16 @@ class E8DecisionEngine:
         if not -1.0 <= value <= 1.0:
             return False, "Needle value is outside the calibrated scale."
 
+        # Stored freshness labels do not advance with the clock.
+        try:
+            stamp = datetime.fromisoformat(str(reading.get("source_timestamp", "")).replace("Z", "+00:00"))
+            if stamp.tzinfo is None:
+                return False, "Capture timestamp has no timezone."
+            age = (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return False, "Capture timestamp is invalid."
+        if not 0 <= age <= 12.0:
+            return False, "Capture timestamp is stale or in the future."
         payload = _payload(reading)
         if reading.get("provider") == "PlatformsVisualNeedleReader":
             if reading.get("verification_status") != "VISUAL_VALIDATED":
@@ -585,8 +595,7 @@ def run() -> None:
                 timeframe for timeframe, reading in current.items()
                 if reading
                 and reading.get("provider") == "PlatformsVisualNeedleReader"
-                and reading.get("verification_status") == "VISUAL_VALIDATED"
-                and reading.get("freshness_status") == "FRESH"
+                and E8DecisionEngine._reading_is_valid(reading)[0]
             ]
             runtime_status = "OBSERVING" if valid_visual_frames else "WAIT_DATA_SOURCE"
             reason = (
@@ -667,8 +676,9 @@ def timestamp_age_seconds(value: str | None) -> float | None:
     try:
         stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if stamp.tzinfo is None:
-            stamp = stamp.replace(tzinfo=timezone.utc)
-        return max(0.0, (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds())
+            return None
+        age = (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds()
+        return age if age >= 0 else None
     except (TypeError, ValueError):
         return None
 
