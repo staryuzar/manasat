@@ -113,7 +113,7 @@ entry = """## 0.1.14-alpha — استقرار الالتقاط وتوحيد بي
 - إضافة اختبار Windows حي لأربع دورات متتالية للأطر الأربعة ومطابقتها مع SQLite.
 - توحيد الإصدار بين README وCHANGELOG وVERSION والإعدادات وبيانات الحزمة.
 - التحقق من تطابق حدود القطاعات في Manifest مع حدود المصنف الفعلية.
-- إرفاق قائمة المعايرة الإنتاجية؛ لا تحفظ صور PNG ولا تستخدم معايرة CI للإنتاج.
+- إضافة Calibrate_Platforms.bat لتشغيل معالج المعايرة الحقيقي؛ وإرفاق قائمة المعايرة الإنتاجية دون حفظ صور PNG أو استخدام معايرة CI للإنتاج.
 - E8 وMIR8 والتنفيذ والتداول الحي تظل معطلة.
 
 """
@@ -135,18 +135,37 @@ ver += "\nCapture retry: re-resolve iframe per attempt; two memory-only attempts
 vp.write_text(ver, encoding="utf-8")
 
 check = SRC / "docs" / "CALIBRATION_ACCEPTANCE_CHECKLIST_AR.md"
+# Add a real standalone launcher for the manual production calibration workflow.
+launcher = SRC / "Calibrate_Platforms.bat"
+launcher.write_text(r"""@echo off
+setlocal
+cd /d "%~dp0"
+set "PLATFORMS_PYTHON=%CD%\.venv\Scripts\python.exe"
+if not exist "%PLATFORMS_PYTHON%" (
+    echo [ERROR] برنامج المنصات غير مثبت. شغّل Start_Platforms.bat أولاً.
+    exit /b 1
+)
+"%PLATFORMS_PYTHON%" -m platforms.visual_calibrator
+set "PLATFORMS_CALIBRATION_EXIT=%ERRORLEVEL%"
+if not "%PLATFORMS_CALIBRATION_EXIT%"=="0" (
+    echo [ERROR] تعذرت معايرة الشوكة. راجع سجل برنامج المنصات.
+    exit /b %PLATFORMS_CALIBRATION_EXIT%
+)
+exit /b 0
+""", encoding="utf-8")
+
 check.write_text("""# قائمة قبول معايرة الإنتاج — برنامج المنصات
 
 المعايرة التالية تخص جهاز Windows المستهدف، وليست معايرة CI. لا تنقل معايرة الاختبار السحابية المؤقتة إلى الجهاز.
 
 ## قبل المعايرة
-1. فك الحزمة في مجلد مستقل عن MIRSAD وشغّل Start_Platforms.bat.
+1. فك الحزمة في مجلد مستقل عن MIRSAD وشغّل Start_Platforms.bat وانتظر ظهور اللوحة والمتصفح.
 2. افتح ملخصات TradingView وتأكد من ظهور 1m و5m و15m و1h.
 3. ثبّت حجم نافذة المتصفح والتكبير النهائيين قبل المعايرة.
 4. تأكد من توثيق أصل TradingView والتقاط الأطر الأربعة.
 
 ## خطوات المعايرة
-1. شغّل Calibrate_Platforms.bat.
+1. بعد تشغيل البرنامج وتحميل الإطارات الأربعة، شغّل Calibrate_Platforms.bat.
 2. لكل إطار على حدة، حدد مركز محور الشوكة ثم طرف التدريج -1.0 ثم +1.0.
 3. لا تستخدم طرف الإبرة المتحركة لتحديد طرفي التدريج.
 4. احفظ نقاط المعايرة الرقمية فقط في config/gauge_calibration.json. لا تحفظ صور PNG.
@@ -173,7 +192,7 @@ p, n = re.subn(r'"reference_sector_fractions"\s*:\s*\[0\.25,\s*0\.45,\s*0\.55,\s
 if n != 1: raise RuntimeError("Manifest sector-fraction anchor mismatch")
 p = p.replace('"stability_max_angle_spread_deg": 1.8,',
               '"stability_max_angle_spread_deg": 1.8,\n                "capture_attempts_per_frame": 2,\n                "capture_failure_reason_persisted": True,', 1)
-req = '        "config/gauge_calibration.json",\n        "requirements.txt",\n'
+req = '        "config/gauge_calibration.json",\n        "docs/CALIBRATION_ACCEPTANCE_CHECKLIST_AR.md",\n        "Calibrate_Platforms.bat",\n        "requirements.txt",\n'
 if p.count(req) != 1: raise RuntimeError("Packager required-file anchor mismatch")
 p = p.replace(req, '        "config/gauge_calibration.json",\n        "docs/CALIBRATION_ACCEPTANCE_CHECKLIST_AR.md",\n        "requirements.txt",\n', 1)
 guard = '''    config_text = (SOURCE / "config" / "platforms.toml").read_text(encoding="utf-8")
