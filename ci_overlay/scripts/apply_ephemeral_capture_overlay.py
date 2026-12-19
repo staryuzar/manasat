@@ -258,7 +258,7 @@ new_calibration_run = '''def run() -> None:
     capture_dir.mkdir(parents=True, exist_ok=True)
 
     endpoint = str(vr.get("cdp_endpoint", "http://127.0.0.1:9229"))
-    dashboard_url = f"http://{cfg["app"]["ui_host"]}:{cfg["app"]["ui_port"]}"
+    dashboard_url = f"http://{cfg['app']['ui_host']}:{cfg['app']['ui_port']}"
     reader = DashboardFrameCapture(
         endpoint,
         dashboard_url,
