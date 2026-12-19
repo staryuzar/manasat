@@ -187,6 +187,11 @@ pp = ROOT / "ci_overlay" / "scripts" / "package_release.py"
 p = pp.read_text(encoding="utf-8")
 p, n = re.subn(r'(?m)^VERSION = "0\.1\.13-alpha"$', 'VERSION = "0.1.14-alpha"', p)
 if n != 1: raise RuntimeError("Packager VERSION anchor mismatch")
+# VERSION and BUILD_INFO.json are generated later in the archive; exclude source copies to avoid duplicate ZIP members.
+generated_anchor = '    "visual_reader_status.json", "platforms.sqlite3",'
+if p.count(generated_anchor) != 1:
+    raise RuntimeError("Packager generated-file exclusion anchor mismatch")
+p = p.replace(generated_anchor, '    "VERSION", "BUILD_INFO.json",\n' + generated_anchor, 1)
 p, n = re.subn(r'"reference_sector_fractions"\s*:\s*\[0\.25,\s*0\.45,\s*0\.55,\s*0\.75\]',
                '"reference_sector_fractions": [0.25, 0.45, 0.55, 0.75]', p, count=1)
 if n != 1: raise RuntimeError("Manifest sector-fraction anchor mismatch")
