@@ -69,14 +69,15 @@ def classify_gauge_rating(
     if mean_arc_radius <= 12 or abs(end_angle - start_angle) < 30:
         return {"rating": None, "rating_status": "INVALID_ARC_GEOMETRY"}
 
-    sample_radius = mean_arc_radius * 0.90
+    # The live TradingView arc is a narrow outer band; sample at the calibrated 96% radius.
+    sample_radius = mean_arc_radius * 0.96
     features: list[np.ndarray] = []
     fractions: list[float] = []
     for fraction in np.linspace(0.015, 0.985, 121):
         angle = start_angle + float(fraction) * (end_angle - start_angle)
         lab = _gauge_lab_patch(
             image, center_x, center_y, angle, sample_radius,
-            (-1.4, -0.7, 0.0, 0.7, 1.4), (-0.025, 0.0, 0.025),
+            (-1.4, -0.7, 0.0, 0.7, 1.4), (-0.015, 0.0, 0.015),
         )
         if lab is not None:
             features.append(lab)
@@ -96,16 +97,16 @@ def classify_gauge_rating(
     labels = labels.reshape(-1)
     fraction_array = np.asarray(fractions, dtype=np.float32)
     means: list[tuple[float, int]] = []
-    counts: list[int] = []
+    counts = [int(np.count_nonzero(labels == cluster_id)) for cluster_id in range(5)]
+    if any(count < 6 for count in counts):
+        return {
+            "rating": None,
+            "rating_status": "FIVE_SECTORS_NOT_CONFIRMED",
+            "arc_cluster_counts": counts,
+            "arc_sample_radius_ratio": 0.96,
+        }
     for cluster_id in range(5):
         selected = fraction_array[labels == cluster_id]
-        counts.append(int(selected.size))
-        if selected.size < 6:
-            return {
-                "rating": None,
-                "rating_status": "FIVE_SECTORS_NOT_CONFIRMED",
-                "arc_cluster_counts": counts,
-            }
         means.append((float(np.mean(selected)), cluster_id))
 
     pair_distances = [
@@ -132,7 +133,7 @@ def classify_gauge_rating(
 
     target_lab = _gauge_lab_patch(
         image, center_x, center_y, needle_angle_deg, sample_radius,
-        (-4.0, -3.0, -2.0, 2.0, 3.0, 4.0), (-0.03, 0.0, 0.03),
+        (-4.0, -3.0, -2.0, 2.0, 3.0, 4.0), (-0.02, 0.0, 0.02),
     )
     if target_lab is None:
         return {"rating": None, "rating_status": "NEEDLE_SECTOR_COLOR_UNAVAILABLE"}
