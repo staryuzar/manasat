@@ -556,13 +556,13 @@ dashboard = dashboard.replace(
     "التقاط التشغيل اليومي يعمل في الذاكرة فقط ولا ينشئ أرشيف PNG. تُحجب القراءة تلقائيًا عند انتهاء نافذة الحداثة."
 )
 health_metric_old = 'health[2].metric("معايرة الإطارات", f"{ready_calibrations} / 4")'
-health_metric_new = "with health[2]:\n    render_calibration_health()"
+health_metric_new = "with health[2]:\n        render_calibration_health()"
 if dashboard.count(health_metric_old) != 1:
     raise RuntimeError("Dynamic calibration health metric anchor mismatch")
 dashboard = dashboard.replace(health_metric_old, health_metric_new, 1)
 
 capture_metric_old = 'status_cols[2].metric("معايرات مكتملة", f"{ready_calibrations}/4")'
-capture_metric_new = "with status_cols[2]:\n    render_calibration_health()"
+capture_metric_new = "with status_cols[2]:\n        render_calibration_health()"
 if dashboard.count(capture_metric_old) != 1:
     raise RuntimeError("Capture tab calibration metric anchor mismatch")
 dashboard = dashboard.replace(capture_metric_old, capture_metric_new, 1)
