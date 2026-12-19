@@ -207,6 +207,46 @@ def main() -> int:
         # Open the required per-widget tables while the three-sample gate is warming up.
         page.get_by_role("tab",name="الملخص التنفيذي").click(timeout=20000)
         db = PlatformsDB(db_path)
+        max_reading_age = float(cfg.get("visual_reader", {}).get("max_capture_age_seconds", 12.0))
+
+        def fresh_source_timestamp(stamp: str | None) -> bool:
+            if not stamp:
+                return False
+            try:
+                parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    return False
+                age = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
+                return -2.0 <= age <= max_reading_age
+            except (TypeError, ValueError):
+                return False
+
+        def latest_db_visual_reading_is_valid(frame_key: str) -> bool:
+            row = db.latest_reading(frame_key)
+            if not row or row.get("timeframe") != frame_key:
+                return False
+            if (
+                row.get("provider") != "PlatformsVisualNeedleReader"
+                or row.get("verification_status") != "VISUAL_VALIDATED"
+                or row.get("freshness_status") != "FRESH"
+                or not fresh_source_timestamp(row.get("source_timestamp"))
+            ):
+                return False
+            try:
+                stored = json.loads(row.get("payload_json") or "{}")
+                value = float(row.get("value"))
+                samples = int(stored.get("stability_samples", 0) or 0)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                return False
+            return bool(
+                stored.get("reading_kind") == "CALIBRATED_VISUAL_NEEDLE_POSITION"
+                and stored.get("provider_origin_verified") is True
+                and stored.get("stability_status") == "STABLE"
+                and samples >= 3
+                and stored.get("rating_status") == "STABLE"
+                and -1.0 <= value <= 1.0
+            )
+
         until = time.monotonic()+90
         accepted = {}
         while time.monotonic()<until:
@@ -215,12 +255,27 @@ def main() -> int:
             ready = True
             for key in keys:
                 item = fs.get(key,{})
-                if not (item.get("status")=="VISUAL_ESTIMATE" and item.get("value") is not None and item.get("stability_status")=="STABLE" and int(item.get("stability_samples",0))>=3 and float(item.get("confidence",0))>=.62 and item.get("provider_origin_verified") is True):
-                    ready=False; break
-                row = db.latest_reading(key)
-                if not row or row.get("timeframe")!=key or abs(float(row["value"])-float(item["value"]))>.0002:
-                    ready=False; break
-            if ready: accepted=fs; break
+                if not (
+                    item.get("status") == "VISUAL_ESTIMATE"
+                    and item.get("value") is not None
+                    and item.get("stability_status") == "STABLE"
+                    and int(item.get("stability_samples",0)) >= 3
+                    and float(item.get("confidence",0)) >= .62
+                    and item.get("provider_origin_verified") is True
+                    and item.get("source_timestamp_fresh") is True
+                    and fresh_source_timestamp(item.get("source_timestamp"))
+                ):
+                    ready = False
+                    break
+                # SQLite may advance just before the atomic status JSON does.
+                # Validate its latest record independently; the dashboard intentionally
+                # shows the latest stable DB row while the next status sample is pending.
+                if not latest_db_visual_reading_is_valid(key):
+                    ready = False
+                    break
+            if ready:
+                accepted = fs
+                break
             time.sleep(1)
         if not accepted:
             result["last_status"]=read_json(status_path)
