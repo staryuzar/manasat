@@ -80,6 +80,19 @@ def classify_gauge_rating(
     if fraction < 0.0 or fraction > 1.0:
         return {"rating": None, "rating_status": "NEEDLE_OUTSIDE_CALIBRATED_ARC"}
 
+    boundary_guard = 0.0125
+    nearest_boundary_distance = min(
+        abs(fraction - boundary) for boundary in PLATFORMS_REFERENCE_SECTOR_FRACTIONS
+    )
+    if nearest_boundary_distance <= boundary_guard:
+        return {
+            "rating": None,
+            "rating_status": "AMBIGUOUS_RATING_BOUNDARY",
+            "rating_sector_fraction": round(float(fraction), 5),
+            "rating_boundary_fractions": list(PLATFORMS_REFERENCE_SECTOR_FRACTIONS),
+            "rating_boundary_guard_fraction": boundary_guard,
+        }
+
     hsv = _gauge_hsv_patch(
         image, center_x, center_y, needle_angle_deg, mean_arc_radius * 0.96
     )
@@ -112,21 +125,6 @@ def classify_gauge_rating(
             "rating_status": "ARC_DIRECTION_MISMATCH",
             "expected_direction": expected_direction,
             "observed_direction": observed_direction,
-            "observed_hsv": [hue, saturation, value],
-        }
-
-    boundary_guard = 0.0125
-    nearest_boundary_distance = min(
-        abs(fraction - boundary) for boundary in PLATFORMS_REFERENCE_SECTOR_FRACTIONS
-    )
-    if nearest_boundary_distance <= boundary_guard:
-        return {
-            "rating": None,
-            "rating_status": "AMBIGUOUS_RATING_BOUNDARY",
-            "rating_sector_fraction": round(float(fraction), 5),
-            "rating_boundary_fractions": list(PLATFORMS_REFERENCE_SECTOR_FRACTIONS),
-            "rating_boundary_guard_fraction": boundary_guard,
-            "rating_color_guard": observed_direction,
             "observed_hsv": [hue, saturation, value],
         }
 
