@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import math
-import tempfile
 import unittest
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -16,16 +14,11 @@ class VisualNeedleStressAccuracyTests(unittest.TestCase):
     """Stress test against known synthetic needle angles and rendering variants."""
 
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory(prefix="platforms-gauge-stress-")
-        self.root = Path(self.temp.name)
         self.width, self.height = 420, 270
         self.center = (210, 182)
         self.calibration = calibration_from_points(
             self.width, self.height, self.center, (75, 182), (345, 182)
         )
-
-    def tearDown(self) -> None:
-        self.temp.cleanup()
 
     def test_60_rendering_variants_remain_within_two_percent_of_scale(self) -> None:
         rng = np.random.default_rng(20261219)
@@ -61,9 +54,8 @@ class VisualNeedleStressAccuracyTests(unittest.TestCase):
                     image = np.clip(image.astype(np.int16) + grain, 0, 255).astype(np.uint8)
                     image = cv2.GaussianBlur(image, (3, 3), 0.5)
 
-                path = self.root / f"variant_{variant_index}_{angle}.png"
-                self.assertTrue(cv2.imwrite(str(path), image))
-                result = detect_needle_position(path, self.calibration)
+                # The detector supports ndarray input; keep synthetic frames memory-only.
+                result = detect_needle_position(image, self.calibration)
                 self.assertEqual(result["status"], "VISUAL_ESTIMATE",
                                  (theme, needle_width, noise_level, angle, result))
                 expected = -1.0 + ((180.0 - angle) / 180.0) * 2.0
