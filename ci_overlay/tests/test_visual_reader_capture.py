@@ -54,7 +54,7 @@ class VisualReaderCaptureContractTests(unittest.TestCase):
         angle = 65.0
         # This pointer ends below the calibrated inner scale radius, but remains
         # clearly separated from the hub and has a continuous visible shaft.
-        length = 58.0
+        length = 34.0
         tip = (
             round(center[0] + length * math.cos(math.radians(angle))),
             round(center[1] - length * math.sin(math.radians(angle))),
