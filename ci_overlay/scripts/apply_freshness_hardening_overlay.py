@@ -54,7 +54,7 @@ def validate_visual_rating_consistency(
 e8_path = SRC / "platforms" / "e8.py"
 e8 = e8_path.read_text(encoding="utf-8")
 if "import math" not in e8:
-    e8 = e8.replace("import json\\n", "import json\\nimport math\\n", 1)
+    e8 = e8.replace("import json\n", "import json\nimport math\n", 1)
 if "validate_visual_rating_consistency" not in e8:
     e8 = e8.replace(
         "from platforms.freshness import source_timestamp_is_fresh\n",
