@@ -204,11 +204,14 @@ def main() -> int:
             if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
             image_array=cv2.imdecode(np.frombuffer(live_images[key],dtype=np.uint8),cv2.IMREAD_COLOR)
             production_rating=classify_gauge_rating(image_array,calibrations[key],float(item["angle_deg"]))
-            if production_rating.get("rating_status")!="CLASSIFIED":
-                raise AssertionError(f"{key}: production five-sector classifier did not validate the live TradingView arc: {production_rating}")
-            if stored.get("rating")!=production_rating.get("rating"):
-                raise AssertionError(f"{key}: shared SQLite rating {stored.get('rating')} differs from production visual classification {production_rating}")
-            readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"rating":production_rating.get("rating"),"rating_status":production_rating.get("rating_status"),"rating_color_margin_lab":production_rating.get("rating_color_margin_lab"),"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
+            rating_status=production_rating.get("rating_status")
+            if rating_status not in {"CLASSIFIED","AMBIGUOUS_RATING_BOUNDARY"}:
+                raise AssertionError(f"{key}: production five-sector classifier returned an invalid state: {production_rating}")
+            if rating_status=="AMBIGUOUS_RATING_BOUNDARY" and production_rating.get("rating") is not None:
+                raise AssertionError(f"{key}: ambiguous boundary must not publish a rating: {production_rating}")
+            if stored.get("rating")!=production_rating.get("rating") or row.get("rating")!=production_rating.get("rating"):
+                raise AssertionError(f"{key}: dashboard/E8 SQLite rating differs from production visual classification: stored={stored.get('rating')}, row={row.get('rating')}, production={production_rating}")
+            readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"rating":production_rating.get("rating"),"rating_status":rating_status,"rating_reference":production_rating.get("rating_reference"),"rating_sector_fraction":production_rating.get("rating_sector_fraction"),"rating_boundary_fractions":production_rating.get("rating_boundary_fractions"),"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
         stage = "verifying per-widget tables and overview values"
         def timestamp_age_seconds(stamp: str | None) -> float | None:
             if not stamp:
