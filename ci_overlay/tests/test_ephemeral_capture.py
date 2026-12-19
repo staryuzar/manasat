@@ -32,7 +32,7 @@ class EphemeralCaptureTests(unittest.TestCase):
         self.assertTrue(ok)
         metrics = DashboardFrameCapture._validate_rendered_png(encoded.tobytes())
         self.assertGreaterEqual(metrics["colored_arc_pixels"], 120)
-        self.assertGreater(metrics["image_bytes"], 0)
+        self.assertGreater(metrics["image_size_bytes"], 0)
         self.assertEqual(len(metrics["image_sha256"]), 64)
 
     def test_gray_loading_skeleton_is_not_treated_as_ready(self):
