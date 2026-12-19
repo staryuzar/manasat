@@ -326,9 +326,9 @@ def patch_chrome_install_detection() -> None:
     """Recognize both machine-wide and per-user Google Chrome installations."""
     path = SRC / "Start_Platforms.ps1"
     source = path.read_text(encoding="utf-8-sig")
-    anchor = "    (Join-Path $env:ProgramFiles 'Google\\Chrome\\Application\\chrome.exe'),\\n"
+    anchor = "    (Join-Path $env:ProgramFiles 'Google\\Chrome\\Application\\chrome.exe'),\n"
     replacement = (
-        "    (Join-Path $env:LOCALAPPDATA 'Google\\Chrome\\Application\\chrome.exe'),\\n"
+        "    (Join-Path $env:LOCALAPPDATA 'Google\\Chrome\\Application\\chrome.exe'),\n"
         + anchor
     )
     source = replace_once(source, anchor, replacement, "per-user Google Chrome installation path")
