@@ -236,16 +236,30 @@ def main() -> int:
                 stored = json.loads(row.get("payload_json") or "{}")
                 value = float(row.get("value"))
                 samples = int(stored.get("stability_samples", 0) or 0)
+                sector_fraction = float(stored.get("rating_sector_fraction"))
             except (TypeError, ValueError, json.JSONDecodeError):
                 return False
-            return bool(
+            if not (
                 stored.get("reading_kind") == "CALIBRATED_VISUAL_NEEDLE_POSITION"
                 and stored.get("provider_origin_verified") is True
                 and stored.get("stability_status") == "STABLE"
                 and samples >= 3
                 and stored.get("rating_status") == "STABLE"
                 and -1.0 <= value <= 1.0
+                and abs(sector_fraction - ((value + 1.0) / 2.0)) <= 0.015
+            ):
+                return False
+            boundaries = [0.25, 0.45, 0.55, 0.75]
+            if any(abs(sector_fraction - boundary) <= 0.0125 for boundary in boundaries):
+                return False
+            expected_rating = (
+                "STRONG_SELL" if sector_fraction < 0.25 else
+                "SELL" if sector_fraction < 0.45 else
+                "NEUTRAL" if sector_fraction < 0.55 else
+                "BUY" if sector_fraction < 0.75 else
+                "STRONG_BUY"
             )
+            return row.get("rating") == expected_rating
 
         def persisted_reading_for_state(frame_key: str, state: dict[str, Any]) -> dict[str, Any] | None:
             reading_id = state.get("reading_id")
@@ -400,55 +414,55 @@ def main() -> int:
             except (TypeError, ValueError):
                 return None
 
-        def latest_display_values() -> dict[str, str]:
-            values: dict[str, str] = {}
-            live_status = read_json(status_path)
-            max_age = float(cfg.get("visual_reader", {}).get("max_capture_age_seconds", 12.0))
+        def latest_display_values() -> dict[str, str | None]:
+            # Mirror the dashboard's fail-closed per-frame behavior: display a
+            # value only when that frame's own current SQLite row is source-fresh,
+            # calibrated, stable and sector-consistent. Stale frames must show
+            # unavailable rather than retaining an old numeric value.
+            values: dict[str, str | None] = {}
             for frame_key in keys:
-                state = live_status.get("frames", {}).get(frame_key, {})
-                state_age = timestamp_age_seconds(state.get("source_timestamp"))
-                state_stable = (
-                    state.get("status") == "VISUAL_ESTIMATE"
-                    and state.get("stability_status") == "STABLE"
-                    and int(state.get("stability_samples", 0)) >= 3
-                    and state.get("provider_origin_verified") is True
-                    and state.get("value") is not None
-                    and state_age is not None
-                    and state_age <= max_age
-                )
-                if state_stable:
-                    values[frame_key] = f'{float(state["value"]):+.4f}'
-                    continue
-
                 current = db.latest_reading(frame_key)
-                if not current or current.get("value") in (None, ""):
-                    raise AssertionError(f"No current SQLite reading is available for {frame_key}")
-                payload = json.loads(current.get("payload_json") or "{}")
-                db_age = timestamp_age_seconds(current.get("source_timestamp") or current.get("processed_at"))
-                valid_db_value = (
-                    current.get("provider") == "PlatformsVisualNeedleReader"
-                    and payload.get("reading_kind") == "CALIBRATED_VISUAL_NEEDLE_POSITION"
-                    and db_age is not None and db_age <= max_age
-                )
-                if not valid_db_value:
-                    raise AssertionError(f"No recent stable database fallback is available for {frame_key}: age={db_age}")
-                values[frame_key] = f'{float(current["value"]):+.4f}'
+                if current and latest_db_visual_reading_is_valid(frame_key):
+                    values[frame_key] = f'{float(current["value"]):+.4f}'
+                else:
+                    values[frame_key] = None
             return values
 
-        def wait_until_values_rendered(target_page, description: str, timeout_seconds: float = 10.0) -> dict[str, str]:
+        def wait_until_values_rendered(target_page, description: str, timeout_seconds: float = 10.0) -> dict[str, str | None]:
             deadline = time.monotonic() + timeout_seconds
-            last_values: dict[str, str] = {}
-            last_body = ""
+            last_values: dict[str, str | None] = {}
+            last_tables: dict[str, str] = {}
             while time.monotonic() < deadline:
-                last_body = target_page.locator("body").inner_text(timeout=10000)
                 last_values = latest_display_values()
-                if all(value in last_body for value in last_values.values()):
+                last_tables = {
+                    key: target_page.locator("table").nth(index).inner_text()
+                    for index, key in enumerate(keys)
+                }
+                complete = True
+                for key in keys:
+                    table_text = last_tables[key]
+                    expected = last_values[key]
+                    if expected is not None:
+                        if expected not in table_text:
+                            complete = False
+                            break
+                    else:
+                        if "غير متاح" not in table_text:
+                            complete = False
+                            break
+                        stale_row = db.latest_reading(key)
+                        if stale_row and stale_row.get("value") not in (None, ""):
+                            old_text = f'{float(stale_row["value"]):+.4f}'
+                            if old_text in table_text:
+                                raise AssertionError(
+                                    f"{key}: expired/invalid SQLite value is still visible in its dashboard table"
+                                )
+                if complete:
                     return last_values
                 target_page.wait_for_timeout(500)
-            missing = {key: value for key, value in last_values.items() if value not in last_body}
             raise AssertionError(
-                f"{description} did not render the latest SQLite values: {missing}; "
-                f"latest body excerpt={last_body[-2500:]}"
+                f"{description} did not match per-frame freshness policy; "
+                f"expected={last_values}; table excerpts={last_tables}"
             )
 
         stage = "verifying per-widget tables against the current SQLite values"
