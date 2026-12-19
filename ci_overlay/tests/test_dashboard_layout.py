@@ -15,6 +15,13 @@ class ExecutiveDashboardLayoutTests(unittest.TestCase):
         self.assertIn('render_frame_reading_table(key, frame["label_ar"])', source)
         self.assertIn("render_executive_kpis()", source)
 
+    def test_arabic_readme_matches_the_actual_dashboard_tabs(self):
+        readme = Path(__file__).resolve().parents[1] / "README_AR.md"
+        source = readme.read_text(encoding="utf-8")
+        for label in ("الملخص التنفيذي", "تفاصيل النظام", "المعايرة والالتقاط", "اتصال MT5", "سجل الأحداث"):
+            self.assertIn(label, source)
+        self.assertIn("شبكة 2×2", source)
+
     def test_visual_reader_policy_remains_explicit_in_the_dashboard(self):
         dashboard = Path(__file__).resolve().parents[1] / "ui" / "dashboard.py"
         source = dashboard.read_text(encoding="utf-8")
