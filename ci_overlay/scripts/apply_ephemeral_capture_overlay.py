@@ -226,7 +226,7 @@ reader_path.write_text(source, encoding="utf-8")
 
 cfg = config_path.read_text(encoding="utf-8")
 cfg = cfg.replace('capture_interval_seconds = 2.0', 'capture_interval_seconds = 0.75')
-cfg = cfg.replace('max_capture_age_seconds = 10.0', 'max_capture_age_seconds = 8.0')
+cfg = cfg.replace('max_capture_age_seconds = 10.0', 'max_capture_age_seconds = 12.0')
 config_path.write_text(cfg, encoding="utf-8")
 
 # Keep the manual calibration workflow functional without persistent runtime images.
