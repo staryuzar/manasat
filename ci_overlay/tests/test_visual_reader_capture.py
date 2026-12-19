@@ -45,6 +45,29 @@ class VisualReaderCaptureContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "WIDGET_RENDER_NOT_READY"):
             DashboardFrameCapture._validate_rendered_png(encoded.tobytes())
 
+
+    def test_detection_accepts_short_needle_inside_inner_scale_radius(self):
+        width, height = 420, 270
+        center = (210, 182)
+        image = np.zeros((height, width, 3), dtype=np.uint8)
+        cv2.ellipse(image, center, (135, 135), 0, 180, 360, (100, 100, 100), 3, cv2.LINE_AA)
+        angle = 65.0
+        # This pointer ends below the calibrated inner scale radius, but remains
+        # clearly separated from the hub and has a continuous visible shaft.
+        length = 58.0
+        tip = (
+            round(center[0] + length * math.cos(math.radians(angle))),
+            round(center[1] - length * math.sin(math.radians(angle))),
+        )
+        cv2.line(image, center, tip, (245, 245, 245), 4, cv2.LINE_AA)
+        cv2.circle(image, center, 7, (245, 245, 245), -1, cv2.LINE_AA)
+        calibration = calibration_from_points(width, height, center, (75, 182), (345, 182))
+        self.assertLess(length, calibration["radius_min_ratio"] * min(width, height))
+        result = detect_needle_position(image, calibration)
+        self.assertEqual(result["status"], "VISUAL_ESTIMATE", result)
+        self.assertIsInstance(result["value"], float)
+        self.assertAlmostEqual(result["angle_deg"], angle, delta=2.0)
+
     def test_needle_detection_accepts_memory_buffer(self):
         width, height = 420, 270
         center = (210, 182)
