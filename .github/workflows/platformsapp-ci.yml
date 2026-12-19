@@ -64,6 +64,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Capture recovery overlay syntax check failed.' }
           python ci_overlay/scripts/apply_capture_recovery_overlay.py 2>&1 | Tee-Object -FilePath '_ci_source/data/live_capture/apply_capture_recovery_overlay.log'
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply capture recovery overlay; see _ci_source/data/live_capture/apply_capture_recovery_overlay.log.' }
+          python -m py_compile ci_overlay/scripts/apply_detector_diagnostics_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Needle detector diagnostics overlay syntax check failed.' }
+          python ci_overlay/scripts/apply_detector_diagnostics_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Needle detector diagnostics overlay failed.' }
           python -m py_compile ci_overlay/scripts/apply_freshness_hardening_overlay.py
           if ($LASTEXITCODE -ne 0) { throw 'Freshness hardening overlay syntax check failed.' }
           python ci_overlay/scripts/apply_freshness_hardening_overlay.py 2>&1 | Tee-Object -FilePath '_ci_source/data/live_capture/apply_freshness_hardening_overlay.log'
