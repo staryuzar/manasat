@@ -238,7 +238,13 @@ def main() -> None:
         bad_member = archive.testzip()
         if bad_member:
             raise SystemExit(f"ZIP CRC validation failed at {bad_member}")
-        names = set(archive.namelist())
+        name_list = archive.namelist()
+        names = set(name_list)
+        if len(name_list) != len(names):
+            raise SystemExit("Duplicate ZIP member names detected; refusing to release an ambiguous archive.")
+        version_payload = archive.read("VERSION").decode("utf-8").strip()
+        if version_payload != VERSION:
+            raise SystemExit(f"Packaged VERSION is {version_payload!r}, expected {VERSION!r}.")
         for required_name in required:
             if required_name not in names:
                 raise SystemExit(f"Required file was not packaged: {required_name}")
