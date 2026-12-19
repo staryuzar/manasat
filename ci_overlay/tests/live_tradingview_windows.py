@@ -221,6 +221,47 @@ def main() -> int:
             except (TypeError, ValueError):
                 return False
 
+        def persisted_reading_for_state(frame_key: str, state: dict[str, Any]) -> dict[str, Any] | None:
+            reading_id = state.get("reading_id")
+            if not reading_id:
+                return None
+            with db.session() as conn:
+                cursor = conn.execute(
+                    "SELECT * FROM readings WHERE reading_id=? AND timeframe=? LIMIT 1",
+                    (reading_id, frame_key),
+                )
+                raw = cursor.fetchone()
+                if raw is None:
+                    return None
+                columns = [column[0] for column in cursor.description]
+                row = dict(zip(columns, raw))
+            if (
+                row.get("provider") != "PlatformsVisualNeedleReader"
+                or row.get("verification_status") != "VISUAL_VALIDATED"
+                or row.get("freshness_status") != "FRESH"
+                or not fresh_source_timestamp(row.get("source_timestamp"))
+            ):
+                return None
+            try:
+                payload = json.loads(row.get("payload_json") or "{}")
+                stored_value = float(row.get("value"))
+                state_value = float(state.get("value"))
+                samples = int(payload.get("stability_samples", 0) or 0)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                return None
+            if not (
+                abs(stored_value - state_value) <= 0.0002
+                and payload.get("reading_kind") == "CALIBRATED_VISUAL_NEEDLE_POSITION"
+                and payload.get("provider_origin_verified") is True
+                and payload.get("stability_status") == "STABLE"
+                and samples >= 3
+                and payload.get("rating_status") == "STABLE"
+                and row.get("rating") == state.get("rating")
+            ):
+                return None
+            return row
+
+
         def latest_db_visual_reading_is_valid(frame_key: str) -> bool:
             row = db.latest_reading(frame_key)
             if not row or row.get("timeframe") != frame_key:
@@ -270,7 +311,7 @@ def main() -> int:
                 # SQLite may advance just before the atomic status JSON does.
                 # Validate its latest record independently; the dashboard intentionally
                 # shows the latest stable DB row while the next status sample is pending.
-                if not latest_db_visual_reading_is_valid(key):
+                if not persisted_reading_for_state(key, item) or not latest_db_visual_reading_is_valid(key):
                     ready = False
                     break
             if ready:
@@ -282,7 +323,10 @@ def main() -> int:
             raise TimeoutError("Four frames did not reach stable visual estimates reconciled with SQLite")
         readings={}
         for key in keys:
-            item, row = accepted[key], db.latest_reading(key)
+            item = accepted[key]
+            row = persisted_reading_for_state(key, item)
+            if row is None:
+                raise AssertionError(f"{key}: the exact stable visual reading ID was not persisted in SQLite")
             stored = json.loads(row.get("payload_json", "{}"))
             if stored.get("reading_kind")!="CALIBRATED_VISUAL_NEEDLE_POSITION": raise AssertionError(f"{key} DB semantics not marked visual-only")
             category=needle_arc_category(live_images[key],float(item["angle_deg"]),geometries[key]); value=float(item["value"])
