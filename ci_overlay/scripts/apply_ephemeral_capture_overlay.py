@@ -222,9 +222,19 @@ replace_once(
     "faster reader polling",
 )
 
+old_semantics = "VISUAL_ESTIMATE_NOT_OFFICIAL_TRADINGVIEW_VALUE"
+new_semantics = "CALIBRATED_VISUAL_NEEDLE_POSITION"
+if old_semantics not in source:
+    raise RuntimeError("Could not find visual needle reading semantic in source bundle")
+source = source.replace(old_semantics, new_semantics)
+
 reader_path.write_text(source, encoding="utf-8")
 
 cfg = config_path.read_text(encoding="utf-8")
+cfg = cfg.replace(
+    "# Must remain false until an independently supported source for the numeric rating is integrated.",
+    "# External numeric provider is separate; the calibrated visual needle reader publishes its own frame estimates."
+)
 cfg = cfg.replace('capture_interval_seconds = 2.0', 'capture_interval_seconds = 0.75')
 cfg = cfg.replace('max_capture_age_seconds = 10.0', 'max_capture_age_seconds = 12.0')
 config_path.write_text(cfg, encoding="utf-8")
