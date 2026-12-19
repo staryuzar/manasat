@@ -228,4 +228,117 @@ cfg = config_path.read_text(encoding="utf-8")
 cfg = cfg.replace('capture_interval_seconds = 2.0', 'capture_interval_seconds = 0.75')
 cfg = cfg.replace('max_capture_age_seconds = 10.0', 'max_capture_age_seconds = 8.0')
 config_path.write_text(cfg, encoding="utf-8")
-print("Applied in-memory capture, colored-gauge readiness validation, immediate buffer release and faster polling.")
+
+# Keep the manual calibration workflow functional without persistent runtime images.
+calibrator_path = source_root / "platforms" / "visual_calibrator.py"
+calibrator_source = calibrator_path.read_text(encoding="utf-8")
+if "from platforms.visual_reader import atomic_json, read_json" not in calibrator_source:
+    raise RuntimeError("Could not locate calibration reader imports")
+calibrator_source = calibrator_source.replace(
+    "import math\n",
+    "import math\nimport time\nimport uuid\n",
+    1,
+)
+calibrator_source = calibrator_source.replace(
+    "from platforms.visual_reader import atomic_json, read_json",
+    "from platforms.visual_reader import DashboardFrameCapture, atomic_json, read_json",
+    1,
+)
+run_start = calibrator_source.index("def run() -> None:\n")
+run_end = calibrator_source.index('\n\nif __name__ == "__main__":', run_start)
+new_calibration_run = '''def run() -> None:
+    import tkinter as tk
+    from tkinter import messagebox
+
+    cfg = load_config()
+    vr = cfg.get("visual_reader", {})
+    capture_dir = resolve_path(cfg, vr.get("capture_dir", "data/visual_reader/captures"))
+    calibration_path = resolve_path(cfg, vr.get("calibration_path", "config/gauge_calibration.json"))
+    keys = [item["key"] for item in cfg["timeframes"]]
+    capture_dir.mkdir(parents=True, exist_ok=True)
+
+    endpoint = str(vr.get("cdp_endpoint", "http://127.0.0.1:9229"))
+    dashboard_url = f"http://{cfg["app"]["ui_host"]}:{cfg["app"]["ui_port"]}"
+    reader = DashboardFrameCapture(
+        endpoint,
+        dashboard_url,
+        keys,
+        require_tradingview_origin=bool(vr.get("require_tradingview_origin", True)),
+    )
+    snapshot: dict[str, Any] = {}
+    deadline = time.monotonic() + 60.0
+    try:
+        while time.monotonic() < deadline:
+            snapshot = reader.capture(capture_dir)
+            if snapshot.get("status") == "CAPTURED_ALL":
+                break
+            time.sleep(0.75)
+    finally:
+        reader.close()
+
+    if snapshot.get("status") != "CAPTURED_ALL":
+        detail = {key: item.get("status") for key, item in snapshot.get("frames", {}).items()}
+        raise SystemExit(
+            "لم تكتمل صور الملخصات الملونة اللازمة للمعايرة. "
+            f"حالة الإطارات: {detail}. تحقق من تحميل TradingView ثم أعد المحاولة."
+        )
+
+    available: dict[str, Path] = {}
+    for key in keys:
+        item = snapshot["frames"][key]
+        image_bytes = item.pop("image_bytes", None)
+        if not image_bytes:
+            raise SystemExit(f"تعذر الحصول على صورة المعايرة المؤقتة للإطار {key}.")
+        image_path = capture_dir / f"calibration_{key}_{uuid.uuid4().hex}.png"
+        image_path.write_bytes(image_bytes)
+        image_bytes = None
+        available[key] = image_path
+
+    data = read_json(calibration_path)
+    queue = list(keys)
+    state = {"window": None}
+
+    def remove_temp_image(key: str) -> None:
+        path = available.pop(key, None)
+        if path is not None:
+            path.unlink(missing_ok=True)
+
+    def next_frame(result=None):
+        if state["window"] is not None:
+            try:
+                state["window"].window.destroy()
+            except Exception:
+                pass
+            state["window"] = None
+        current = state.pop("current", None)
+        if current:
+            if result:
+                data[current] = result
+                atomic_json(calibration_path, data)
+            remove_temp_image(current)
+        if not queue:
+            messagebox.showinfo(
+                "معايرة المنصات",
+                "انتهت المعايرة وحُفظت الإعدادات. حُذفت جميع صور المعايرة المؤقتة.",
+            )
+            root.destroy()
+            return
+        key = queue.pop(0)
+        state["current"] = key
+        state["window"] = CalibrationWindow(root, key, available[key], next_frame)
+
+    root = tk.Tk()
+    root.withdraw()
+    root.after(100, next_frame)
+    try:
+        root.mainloop()
+    finally:
+        for key in list(available):
+            remove_temp_image(key)
+
+
+'''
+calibrator_source = calibrator_source[:run_start] + new_calibration_run + calibrator_source[run_end:]
+calibrator_path.write_text(calibrator_source, encoding="utf-8")
+
+print("Applied in-memory capture, colored-gauge readiness, buffer release, faster polling and temporary-only calibration images.")
