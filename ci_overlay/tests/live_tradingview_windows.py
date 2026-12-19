@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT)) if str(ROOT) not in sys.path else None
 from platforms.config import load_config, resolve_path
 from platforms.db import PlatformsDB
 from platforms.visual_calibrator import calibration_from_points
-from platforms.visual_reader import DashboardFrameCapture, now_iso
+from platforms.visual_reader import DashboardFrameCapture, detect_needle_position, now_iso
 
 
 def free_port() -> int:
@@ -47,10 +47,10 @@ def read_json(path: Path) -> dict[str, Any]:
         return {}
 
 
-def fit_ci_calibration(path: Path) -> tuple[dict[str, Any], dict[str, float]]:
-    im = cv2.imread(str(path))
+def fit_ci_calibration(image_bytes: bytes) -> tuple[dict[str, Any], dict[str, float]]:
+    im = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
     if im is None:
-        raise RuntimeError(f"Unreadable capture: {path}")
+        raise RuntimeError("Unreadable in-memory capture")
     h, w = im.shape[:2]
     hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
     hue, sat, val = cv2.split(hsv)
@@ -74,8 +74,8 @@ def fit_ci_calibration(path: Path) -> tuple[dict[str, Any], dict[str, float]]:
     return cal, {"center_x":round(cx,2), "center_y":round(cy,2), "arc_radius":round(radius,2), "residual_std_px":round(residual,3)}
 
 
-def needle_arc_category(path: Path, angle: float, geom: dict[str, float]) -> str:
-    im = cv2.imread(str(path))
+def needle_arc_category(image_bytes: bytes, angle: float, geom: dict[str, float]) -> str:
+    im = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
     if im is None:
         return "UNKNOWN"
     hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
@@ -119,6 +119,8 @@ def main() -> int:
     profile = None
     log_files = []
     result: dict[str, Any] = {"test":"real_tradingview_to_needle_to_database_and_dashboard", "started_at":now_iso(), "production_calibration_used":False}
+    live_images: dict[str, bytes] = {}
+    initial_estimates: dict[str, dict[str, Any]] = {}
     env = os.environ.copy(); env["PYTHONPATH"] = str(ROOT); env["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
     try:
         logs = {}
@@ -145,7 +147,7 @@ def main() -> int:
             if ui.poll() is not None or chrome.poll() is not None: raise RuntimeError("Dashboard or Chrome exited")
             shot = capture.capture(out)
             if shot.get("status")=="CAPTURED_ALL": break
-            time.sleep(2)
+            time.sleep(.75)
         else: raise TimeoutError(f"TradingView widgets not all rendered: {shot}")
         calibrations, geometries = {}, {}
         for key in keys:
@@ -153,7 +155,13 @@ def main() -> int:
             if item.get("provider_origin_verified") is not True: raise AssertionError(f"TradingView origin not verified for {key}")
             urls = [urllib.parse.unquote(u) for u in item.get("provider_frame_urls",[])]
             if not any(f'"interval":"{frames[key]["widget_interval"]}"' in u for u in urls): raise AssertionError(f"Wrong widget interval for {key}: {urls}")
-            calibrations[key], geometries[key] = fit_ci_calibration(Path(item["image_path"]))
+            image_bytes = item.pop("image_bytes", None)
+            if not image_bytes: raise AssertionError(f"No in-memory screenshot bytes for {key}")
+            live_images[key] = image_bytes
+            calibrations[key], geometries[key] = fit_ci_calibration(image_bytes)
+            initial_estimates[key] = detect_needle_position(image_bytes, calibrations[key])
+            if initial_estimates[key].get("status") != "VISUAL_ESTIMATE":
+                raise AssertionError(f"Initial in-memory needle detection failed for {key}: {initial_estimates[key]}")
         cal_path.write_text(json.dumps(calibrations,ensure_ascii=False,indent=2),encoding="utf-8")
         (out/"ci_test_calibration.json").write_text(json.dumps(calibrations,ensure_ascii=False,indent=2),encoding="utf-8")
         new_cfg, n = re.subn(r'(?m)^cdp_endpoint\s*=\s*"[^"]+"$', f'cdp_endpoint = "{cdp_url}"', original_cfg)
@@ -185,11 +193,11 @@ def main() -> int:
             item, row = accepted[key], db.latest_reading(key)
             stored = json.loads(row.get("payload_json", "{}"))
             if stored.get("reading_kind")!="VISUAL_ESTIMATE_NOT_OFFICIAL_TRADINGVIEW_VALUE": raise AssertionError(f"{key} DB semantics not marked visual-only")
-            category=needle_arc_category(Path(item["image_path"]),float(item["angle_deg"]),geometries[key]); value=float(item["value"])
+            category=needle_arc_category(live_images[key],float(item["angle_deg"]),geometries[key]); value=float(item["value"])
             if category=="SELL" and value>=0: raise AssertionError(f"{key}: red arc conflicts with {value}")
             if category=="BUY" and value<=0: raise AssertionError(f"{key}: blue arc conflicts with {value}")
             if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
-            readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image":item["image_path"]}
+            readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
         page.get_by_role("tab",name="ملخصات TradingView").click(timeout=20000)
         page.wait_for_timeout(2500)
         widget_body=page.locator("body").inner_text(timeout=10000)
@@ -207,7 +215,11 @@ def main() -> int:
             text_value=f'{float(accepted[key]["value"]):+.4f}'
             if text_value not in overview_body:
                 raise AssertionError(f"Overview did not show {key}={text_value}")
-        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":shot["frames"],"visual_readings":readings,"dashboard_values_rendered":True,"per_widget_tables_verified":True,"overview_values_verified":True,"test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
+        retained_images = list(out.rglob("*.png")) + list(captures.rglob("*.png"))
+        if retained_images:
+            raise AssertionError(f"Temporary screenshots were retained on disk: {[str(p) for p in retained_images]}")
+        live_images.clear()
+        result.update({"status":"LIVE_TRADINGVIEW_TO_STABLE_NUMBER_TO_SQLITE_AND_DASHBOARD_PASSED","frames":{k:{name:value for name,value in shot["frames"][k].items() if name != "image_bytes"} for k in keys},"visual_readings":readings,"dashboard_values_rendered":True,"per_widget_tables_verified":True,"overview_values_verified":True,"image_retention":"TRANSIENT_MEMORY_ONLY; no PNG retained on disk","test_only_calibration":"Color-arc fit for ephemeral CI only; production calibration remains manual per frame.","finished_at":now_iso()})
         print(json.dumps(result,ensure_ascii=False,indent=2)); return 0
     except Exception as exc:
         result.update({"status":"FAILED","error":f"{type(exc).__name__}: {exc}","finished_at":now_iso()})
@@ -232,6 +244,7 @@ def main() -> int:
         stop_path.unlink(missing_ok=True)
         for f in log_files: f.close()
         if profile is not None: shutil.rmtree(profile,ignore_errors=True)
+        live_images.clear()
         (out/"live_tradingview_result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
 
 
