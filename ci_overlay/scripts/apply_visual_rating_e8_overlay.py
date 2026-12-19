@@ -1,0 +1,927 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+root = Path.cwd()
+source_root = root / "_ci_source"
+
+
+def replace_once(path: Path, old: str, new: str, label: str) -> None:
+    source = path.read_text(encoding="utf-8")
+    count = source.count(old)
+    if count != 1:
+        raise RuntimeError(f"Expected exactly one {label} anchor in {path.name}; found {count}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+
+# Read the five rendered color sectors from the same in-memory gauge frame.
+reader_path = source_root / "platforms" / "visual_reader.py"
+classifier = '''RATING_ORDER = ("STRONG_SELL", "SELL", "NEUTRAL", "BUY", "STRONG_BUY")
+
+
+def _gauge_lab_patch(
+    image: np.ndarray,
+    center_x: float,
+    center_y: float,
+    angle_deg: float,
+    radius: float,
+    angle_offsets: tuple[float, ...],
+    radial_offsets: tuple[float, ...],
+) -> np.ndarray | None:
+    height, width = image.shape[:2]
+    pixels = []
+    for angle_offset in angle_offsets:
+        angle = math.radians(angle_deg + angle_offset)
+        for radial_offset in radial_offsets:
+            sample_radius = radius * (1.0 + radial_offset)
+            x = int(round(center_x + sample_radius * math.cos(angle)))
+            y = int(round(center_y - sample_radius * math.sin(angle)))
+            if 0 <= x < width and 0 <= y < height:
+                pixels.append(image[y, x])
+    if len(pixels) < 3:
+        return None
+    median_bgr = np.median(np.asarray(pixels, dtype=np.float32), axis=0).astype(np.uint8)
+    return cv2.cvtColor(median_bgr.reshape(1, 1, 3), cv2.COLOR_BGR2LAB)[0, 0].astype(np.float32)
+
+
+def classify_gauge_rating(
+    image: np.ndarray,
+    calibration: dict[str, Any],
+    needle_angle_deg: float,
+) -> dict[str, Any]:
+    """Classify the needle from five distinct, ordered color sectors on the rendered arc.
+
+    No fixed numeric rating thresholds are invented. If the five sectors cannot
+    be proven from the captured pixels, the rating is left unavailable.
+    """
+    try:
+        height, width = image.shape[:2]
+        basis = float(min(width, height))
+        center_x = float(calibration["center_x_ratio"]) * width
+        center_y = float(calibration["center_y_ratio"]) * height
+        start_angle = float(calibration["arc_start_deg"])
+        end_angle = float(calibration["arc_end_deg"])
+        mean_arc_radius = float(calibration["radius_max_ratio"]) * basis / 1.30
+    except (KeyError, TypeError, ValueError, IndexError):
+        return {"rating": None, "rating_status": "CALIBRATION_REQUIRED"}
+
+    if mean_arc_radius <= 12 or abs(end_angle - start_angle) < 30:
+        return {"rating": None, "rating_status": "INVALID_ARC_GEOMETRY"}
+
+    sample_radius = mean_arc_radius * 0.90
+    features: list[np.ndarray] = []
+    fractions: list[float] = []
+    for fraction in np.linspace(0.015, 0.985, 121):
+        angle = start_angle + float(fraction) * (end_angle - start_angle)
+        lab = _gauge_lab_patch(
+            image, center_x, center_y, angle, sample_radius,
+            (-1.4, -0.7, 0.0, 0.7, 1.4), (-0.025, 0.0, 0.025),
+        )
+        if lab is not None:
+            features.append(lab)
+            fractions.append(float(fraction))
+
+    if len(features) < 70:
+        return {"rating": None, "rating_status": "ARC_COLOR_SUPPORT_LOW"}
+
+    samples = np.asarray(features, dtype=np.float32)
+    try:
+        cv2.setRNGSeed(1729)
+        criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 0.2)
+        _, labels, centers = cv2.kmeans(samples, 5, None, criteria, 5, cv2.KMEANS_PP_CENTERS)
+    except cv2.error:
+        return {"rating": None, "rating_status": "ARC_COLOR_CLUSTER_FAILED"}
+
+    labels = labels.reshape(-1)
+    fraction_array = np.asarray(fractions, dtype=np.float32)
+    means: list[tuple[float, int]] = []
+    counts: list[int] = []
+    for cluster_id in range(5):
+        selected = fraction_array[labels == cluster_id]
+        counts.append(int(selected.size))
+        if selected.size < 6:
+            return {
+                "rating": None,
+                "rating_status": "FIVE_SECTORS_NOT_CONFIRMED",
+                "arc_cluster_counts": counts,
+            }
+        means.append((float(np.mean(selected)), cluster_id))
+
+    pair_distances = [
+        float(np.linalg.norm(centers[a] - centers[b]))
+        for a in range(5) for b in range(a + 1, 5)
+    ]
+    if not pair_distances or min(pair_distances) < 12.0:
+        return {"rating": None, "rating_status": "FIVE_DISTINCT_COLORS_NOT_CONFIRMED"}
+
+    ordered_clusters = [cluster_id for _, cluster_id in sorted(means)]
+    cluster_rank = {cluster_id: rank for rank, cluster_id in enumerate(ordered_clusters)}
+    sequence = np.asarray([cluster_rank[int(label)] for label in labels], dtype=np.int16)
+    smoothed = [
+        int(np.median(sequence[max(0, index - 2):min(len(sequence), index + 3)]))
+        for index in range(len(sequence))
+    ]
+    transitions = sum(left != right for left, right in zip(smoothed, smoothed[1:]))
+    if transitions < 4 or transitions > 6:
+        return {
+            "rating": None,
+            "rating_status": "FIVE_ORDERED_SECTORS_NOT_CONFIRMED",
+            "arc_color_transitions": int(transitions),
+        }
+
+    target_lab = _gauge_lab_patch(
+        image, center_x, center_y, needle_angle_deg, sample_radius,
+        (-4.0, -3.0, -2.0, 2.0, 3.0, 4.0), (-0.03, 0.0, 0.03),
+    )
+    if target_lab is None:
+        return {"rating": None, "rating_status": "NEEDLE_SECTOR_COLOR_UNAVAILABLE"}
+
+    distances = np.linalg.norm(centers - target_lab, axis=1)
+    nearest = np.argsort(distances)
+    winner = int(nearest[0])
+    separation = float(distances[nearest[1]] - distances[nearest[0]])
+    if separation < 5.0:
+        return {
+            "rating": None,
+            "rating_status": "AMBIGUOUS_RATING_BOUNDARY",
+            "rating_color_margin_lab": round(separation, 3),
+        }
+
+    return {
+        "rating": RATING_ORDER[cluster_rank[winner]],
+        "rating_status": "CLASSIFIED",
+        "rating_color_margin_lab": round(separation, 3),
+        "arc_color_transitions": int(transitions),
+    }
+
+
+'''
+replace_once(
+    reader_path,
+    "def detect_needle_position(image_source: Any, calibration: dict[str, Any]) -> dict[str, Any]:\n",
+    classifier + "def detect_needle_position(image_source: Any, calibration: dict[str, Any]) -> dict[str, Any]:\n",
+    "visual five-sector classifier insertion",
+)
+
+old_return = '''    value = scale_min + estimated_fraction * (scale_max - scale_min)
+    return {
+        "status": "VISUAL_ESTIMATE",
+        "value": round(value, 4),
+        "position_percent": round(estimated_fraction * 100.0, 2),
+        "angle_deg": round(estimated_angle, 2),
+        "confidence": round(confidence, 3),
+        "candidate_count": len(support),
+        "pixel_support": int(points_x.size),
+        "candidate_angle_spread_deg": round(angular_spread, 2),
+        "reading_kind": "CALIBRATED_VISUAL_NEEDLE_POSITION",
+    }
+'''
+new_return = '''    value = scale_min + estimated_fraction * (scale_max - scale_min)
+    rating_result = classify_gauge_rating(image, calibration, estimated_angle)
+    return {
+        "status": "VISUAL_ESTIMATE",
+        "value": round(value, 4),
+        "position_percent": round(estimated_fraction * 100.0, 2),
+        "angle_deg": round(estimated_angle, 2),
+        "confidence": round(confidence, 3),
+        "candidate_count": len(support),
+        "pixel_support": int(points_x.size),
+        "candidate_angle_spread_deg": round(angular_spread, 2),
+        "reading_kind": "CALIBRATED_VISUAL_NEEDLE_POSITION",
+        **rating_result,
+    }
+'''
+replace_once(reader_path, old_return, new_return, "visual reading adds rendered-sector rating")
+
+# A rating must agree across the same three independent needle samples.
+quality_path = source_root / "platforms" / "visual_reader_quality.py"
+replace_once(
+    quality_path,
+    'samples.append({"angle_deg": angle, "value": value, "confidence": confidence, "sample_time": current})',
+    'samples.append({"angle_deg": angle, "value": value, "confidence": confidence, "rating": reading.get("rating"), "sample_time": current})',
+    "stability keeps rating samples",
+)
+old_stable = '''    return samples, {
+        **reading,
+        "status": "VISUAL_ESTIMATE",
+        "value": round(float(np.median([x["value"] for x in samples])), 4),
+        "angle_deg": round(float(np.median([x["angle_deg"] for x in samples])), 2),
+        "confidence": round(min(x["confidence"] for x in samples), 3),
+        "stability_samples": len(samples),
+        "required_stability_samples": max(2, int(sample_count)),
+        "angle_spread_deg": round(spread, 3),
+        "stability_status": "STABLE",
+    }
+'''
+new_stable = '''    sample_ratings = [item.get("rating") for item in samples]
+    stable_rating = sample_ratings[0] if sample_ratings and sample_ratings[0] in {
+        "STRONG_SELL", "SELL", "NEUTRAL", "BUY", "STRONG_BUY"
+    } and all(item == sample_ratings[0] for item in sample_ratings) else None
+    rating_status = "STABLE" if stable_rating is not None else (
+        "UNAVAILABLE" if all(item is None for item in sample_ratings) else "UNSTABLE"
+    )
+    return samples, {
+        **reading,
+        "status": "VISUAL_ESTIMATE",
+        "value": round(float(np.median([x["value"] for x in samples])), 4),
+        "angle_deg": round(float(np.median([x["angle_deg"] for x in samples])), 2),
+        "confidence": round(min(x["confidence"] for x in samples), 3),
+        "rating": stable_rating,
+        "rating_status": rating_status,
+        "stability_samples": len(samples),
+        "required_stability_samples": max(2, int(sample_count)),
+        "angle_spread_deg": round(spread, 3),
+        "stability_status": "STABLE",
+    }
+'''
+replace_once(quality_path, old_stable, new_stable, "stable visual rating consensus")
+
+# Current state per timeframe plus a change-driven history table prevents DB growth.
+db_path = source_root / "platforms" / "db.py"
+schema_anchor = '''CREATE INDEX IF NOT EXISTS idx_readings_frame_received
+    ON readings(timeframe, received_at DESC);
+'''
+schema_insert = schema_anchor + '''CREATE TABLE IF NOT EXISTS frame_current_readings (
+    timeframe TEXT PRIMARY KEY CHECK(timeframe IN ('1m','5m','15m','1h')),
+    reading_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    rating_type TEXT NOT NULL,
+    value TEXT,
+    rating TEXT,
+    source_timestamp TEXT,
+    received_at TEXT NOT NULL,
+    processed_at TEXT NOT NULL,
+    verification_status TEXT NOT NULL,
+    freshness_status TEXT NOT NULL,
+    source_reference TEXT,
+    payload_json TEXT NOT NULL
+);
+'''
+replace_once(db_path, schema_anchor, schema_insert, "current frame reading table")
+
+db_source = db_path.read_text(encoding="utf-8")
+method_start = db_source.index("    def record_reading(")
+method_end = db_source.index("    def get_frame_states(", method_start)
+new_methods = '''    def _insert_history_row(self, conn: sqlite3.Connection, record: dict[str, Any]) -> None:
+        payload_json = record.get("payload_json")
+        if not isinstance(payload_json, str):
+            payload_json = json.dumps(record, ensure_ascii=False)
+        conn.execute(
+            """INSERT OR IGNORE INTO readings(
+                reading_id, provider, symbol, timeframe, rating_type, value, rating,
+                source_timestamp, received_at, processed_at, verification_status,
+                freshness_status, source_reference, payload_json
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                record["reading_id"], record["provider"], record["symbol"], record["timeframe"],
+                record["rating_type"], record.get("value"), record.get("rating"),
+                record.get("source_timestamp"), record["received_at"], record["processed_at"],
+                record["verification_status"], record["freshness_status"],
+                record.get("source_reference"), payload_json,
+            ),
+        )
+
+    def publish_reading(self, record: dict[str, Any], history_min_value_delta: float = 0.004) -> None:
+        if not record.get("reading_id"):
+            raise ValueError("reading_id is required")
+        if record.get("timeframe") not in {"1m", "5m", "15m", "1h"}:
+            raise ValueError("Unsupported reading timeframe.")
+        payload_json = record.get("payload_json")
+        if not isinstance(payload_json, str):
+            payload_json = json.dumps(record, ensure_ascii=False)
+        with self.session() as conn:
+            current = conn.execute(
+                "SELECT value,rating,verification_status,freshness_status FROM frame_current_readings WHERE timeframe=?",
+                (record["timeframe"],),
+            ).fetchone()
+            append_history = current is None
+            if current is not None:
+                append_history = (
+                    current["rating"] != record.get("rating")
+                    or current["verification_status"] != record.get("verification_status")
+                    or current["freshness_status"] != record.get("freshness_status")
+                )
+                old_value, new_value = current["value"], record.get("value")
+                try:
+                    if old_value in (None, "") or new_value in (None, ""):
+                        append_history = True
+                    elif abs(float(new_value) - float(old_value)) >= max(0.0, float(history_min_value_delta)):
+                        append_history = True
+                except (TypeError, ValueError):
+                    append_history = True
+            if append_history:
+                self._insert_history_row(conn, {**record, "payload_json": payload_json})
+
+            conn.execute(
+                """INSERT INTO frame_current_readings(
+                    timeframe,reading_id,provider,symbol,rating_type,value,rating,source_timestamp,
+                    received_at,processed_at,verification_status,freshness_status,source_reference,payload_json
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(timeframe) DO UPDATE SET
+                    reading_id=excluded.reading_id,
+                    provider=excluded.provider,
+                    symbol=excluded.symbol,
+                    rating_type=excluded.rating_type,
+                    value=excluded.value,
+                    rating=excluded.rating,
+                    source_timestamp=excluded.source_timestamp,
+                    received_at=excluded.received_at,
+                    processed_at=excluded.processed_at,
+                    verification_status=excluded.verification_status,
+                    freshness_status=excluded.freshness_status,
+                    source_reference=excluded.source_reference,
+                    payload_json=excluded.payload_json
+                """,
+                (
+                    record["timeframe"], record["reading_id"], record["provider"], record["symbol"],
+                    record["rating_type"], record.get("value"), record.get("rating"),
+                    record.get("source_timestamp"), record["received_at"], record["processed_at"],
+                    record["verification_status"], record["freshness_status"],
+                    record.get("source_reference"), payload_json,
+                ),
+            )
+
+    def record_reading(self, record: dict[str, Any]) -> None:
+        self.publish_reading(record, history_min_value_delta=0.0)
+
+    def ensure_reading_history(self, reading: dict[str, Any]) -> None:
+        """Retain the exact current reading before a signal references it."""
+        if not reading.get("reading_id"):
+            raise ValueError("reading_id is required")
+        with self.session() as conn:
+            exists = conn.execute(
+                "SELECT 1 FROM readings WHERE reading_id=?", (reading["reading_id"],)
+            ).fetchone()
+            if not exists:
+                self._insert_history_row(conn, reading)
+
+    def latest_reading(self, timeframe: str) -> dict[str, Any] | None:
+        with self.session() as conn:
+            row = conn.execute(
+                "SELECT * FROM frame_current_readings WHERE timeframe=?",
+                (timeframe,),
+            ).fetchone()
+            if row is None:
+                row = conn.execute(
+                    "SELECT * FROM readings WHERE timeframe=? ORDER BY received_at DESC LIMIT 1",
+                    (timeframe,),
+                ).fetchone()
+        return dict(row) if row else None
+
+'''
+db_source = db_source[:method_start] + new_methods + db_source[method_end:]
+db_path.write_text(db_source, encoding="utf-8")
+
+# E8 accepts the calibrated visual record shared by the dashboard and SQLite.
+e8_path = source_root / "platforms" / "e8.py"
+e8_path.write_text('''from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+from platforms.db import PlatformsDB
+
+VALID_TIMEFRAMES = {"1m", "5m", "15m", "1h"}
+VALID_RATINGS = {"STRONG_BUY", "BUY", "NEUTRAL", "SELL", "STRONG_SELL"}
+STRONG_RATINGS = {"STRONG_BUY", "STRONG_SELL"}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _payload(reading: dict[str, Any]) -> dict[str, Any]:
+    raw = reading.get("payload_json")
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            value = json.loads(raw)
+            return value if isinstance(value, dict) else {}
+        except json.JSONDecodeError:
+            return {}
+    return {}
+
+
+class E8DecisionEngine:
+    """Consume the calibrated visual reading record shared with the four tables."""
+
+    def __init__(self, db: PlatformsDB, enabled: bool = False):
+        self.db = db
+        self.enabled = enabled
+
+    @staticmethod
+    def _reading_is_valid(reading: dict[str, Any] | None) -> tuple[bool, str]:
+        if not reading:
+            return False, "Reading is unavailable."
+        if reading.get("timeframe") not in VALID_TIMEFRAMES:
+            return False, "Unsupported timeframe."
+        if reading.get("freshness_status") != "FRESH":
+            return False, "Reading is stale or freshness is unknown."
+        if reading.get("value") in (None, ""):
+            return False, "Calibrated needle value is unavailable."
+        try:
+            value = float(reading["value"])
+        except (TypeError, ValueError):
+            return False, "Needle value is not numeric."
+        if not -1.0 <= value <= 1.0:
+            return False, "Needle value is outside the calibrated scale."
+
+        payload = _payload(reading)
+        if reading.get("provider") == "PlatformsVisualNeedleReader":
+            if reading.get("verification_status") != "VISUAL_VALIDATED":
+                return False, "Visual calibration, TradingView origin, or stable capture was not validated."
+            if payload.get("reading_kind") != "CALIBRATED_VISUAL_NEEDLE_POSITION":
+                return False, "Reading does not use the calibrated visual needle contract."
+            if payload.get("provider_origin_verified") is not True:
+                return False, "TradingView widget origin was not verified."
+            if payload.get("stability_status") != "STABLE" or int(payload.get("stability_samples", 0) or 0) < 3:
+                return False, "Needle position has not passed the three-sample stability gate."
+            if payload.get("rating_status") != "STABLE":
+                return False, "The five-sector color classification is unavailable or unstable."
+        elif reading.get("verification_status") != "VERIFIED":
+            return False, "Non-visual reading source is not verified."
+
+        if reading.get("rating") not in VALID_RATINGS:
+            return False, "A valid five-sector rating is unavailable."
+        return True, "Reading is valid."
+
+    def process(
+        self,
+        reading: dict[str, Any] | None,
+        five_minute_reading: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        if not reading:
+            return {"status": "WAIT", "reason": "No current reading has been published for this timeframe."}
+        timeframe = reading.get("timeframe")
+        if timeframe not in VALID_TIMEFRAMES:
+            return {"status": "REJECTED", "reason": "Unsupported timeframe."}
+        if not self.enabled:
+            return {"status": "SAFE_DISABLED", "reason": "E8 remains disabled until production calibration and trading policy are approved."}
+
+        valid, reason = self._reading_is_valid(reading)
+        if not valid:
+            return {"status": "WAIT", "reason": reason}
+
+        rating = reading.get("rating")
+        if rating not in STRONG_RATINGS:
+            self._set_region_state(timeframe, False, reading.get("reading_id"), None)
+            return {"status": "NO_SIGNAL", "reason": "The needle is in a non-strong color sector."}
+
+        if timeframe == "1m":
+            confirmed, confirm_reason = self._reading_is_valid(five_minute_reading)
+            if not confirmed:
+                return {"status": "WAIT", "reason": f"Only the 1m signal is held: 5m confirmation is unavailable ({confirm_reason})."}
+            five_rating = five_minute_reading.get("rating")
+            matching = (
+                rating == "STRONG_BUY" and five_rating in {"BUY", "STRONG_BUY"}
+            ) or (
+                rating == "STRONG_SELL" and five_rating in {"SELL", "STRONG_SELL"}
+            )
+            if not matching:
+                return {"status": "WAIT", "reason": "The 5m direction does not confirm the 1m direction."}
+
+        reading_id = reading.get("reading_id")
+        if not reading_id:
+            return {"status": "WAIT", "reason": "The current reading has no reading_id."}
+        if self._is_region_active(timeframe):
+            self._set_region_state(timeframe, True, reading_id, None)
+            return {"status": "IN_ZONE_ALREADY_ACTIVE", "reason": "No repeat signal while the same strong-zone entry remains active."}
+
+        self.db.ensure_reading_history(reading)
+        direction = "BUY" if rating == "STRONG_BUY" else "SELL"
+        signal_id = f"sig_{uuid.uuid4().hex}"
+        with self.db.session() as conn:
+            conn.execute(
+                "INSERT INTO signals(signal_id,timeframe,reading_id,direction,status,reason,created_at) VALUES(?,?,?,?,?,?,?)",
+                (signal_id, timeframe, reading_id, direction, "ISSUED", "Calibrated visual needle entered a strong TradingView color sector.", _now()),
+            )
+            conn.execute(
+                "UPDATE frame_state SET strong_region_active=1,last_reading_id=?,last_signal_id=?,updated_at=? WHERE timeframe=?",
+                (reading_id, signal_id, _now(), timeframe),
+            )
+        return {
+            "status": "SIGNAL_ISSUED",
+            "signal_id": signal_id,
+            "direction": direction,
+            "timeframe": timeframe,
+            "reading_id": reading_id,
+        }
+
+    def _is_region_active(self, timeframe: str) -> bool:
+        with self.db.session() as conn:
+            row = conn.execute(
+                "SELECT strong_region_active FROM frame_state WHERE timeframe=?", (timeframe,)
+            ).fetchone()
+        return bool(row[0]) if row else False
+
+    def _set_region_state(
+        self, timeframe: str, active: bool, reading_id: str | None, signal_id: str | None
+    ) -> None:
+        with self.db.session() as conn:
+            conn.execute(
+                "UPDATE frame_state SET strong_region_active=?,last_reading_id=COALESCE(?,last_reading_id),last_signal_id=COALESCE(?,last_signal_id),updated_at=? WHERE timeframe=?",
+                (1 if active else 0, reading_id, signal_id, _now(), timeframe),
+            )
+''', encoding="utf-8")
+
+# Runtime consumes the latest per-frame record, not a separate numeric provider.
+runtime_path = source_root / "platforms" / "runtime.py"
+runtime_path.write_text('''from __future__ import annotations
+
+import json
+import os
+import signal
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from platforms.config import load_config, resolve_path
+from platforms.db import PlatformsDB
+from platforms.e8 import E8DecisionEngine
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class RuntimeLock:
+    def __init__(self, path: Path):
+        self.path = path
+        self.fd: int | None = None
+
+    def acquire(self) -> bool:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(self.fd, str(os.getpid()).encode("ascii"))
+            return True
+        except FileExistsError:
+            return False
+
+    def release(self) -> None:
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+        try:
+            self.path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def run() -> None:
+    cfg = load_config()
+    root = Path(cfg["_root"])
+    db_path = resolve_path(cfg, cfg["storage"]["database_path"])
+    heartbeat_path = resolve_path(cfg, cfg["storage"]["heartbeat_path"])
+    lock = RuntimeLock(root / "data" / "platforms_runtime.lock")
+    if not lock.acquire():
+        raise SystemExit("PlatformsRuntime is already running. Check the PID before removing a stale lock.")
+
+    db = PlatformsDB(db_path)
+    e8 = E8DecisionEngine(db, enabled=bool(cfg.get("e8", {}).get("enabled", False)))
+    stop_request = root / "data" / "stop_runtime.request"
+    stop_requested = False
+
+    def request_stop(_sig, _frame):
+        nonlocal stop_requested
+        stop_requested = True
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, request_stop)
+
+    cycle = 0
+    last_audited_signature = None
+    frame_keys = ("1m", "5m", "15m", "1h")
+    try:
+        while not stop_requested:
+            if stop_request.exists():
+                stop_request.unlink(missing_ok=True)
+                break
+
+            cycle += 1
+            cycle_id = f"cycle_{uuid.uuid4().hex}"
+            current = {timeframe: db.latest_reading(timeframe) for timeframe in frame_keys}
+            e8_results = {
+                timeframe: e8.process(current.get(timeframe), five_minute_reading=current.get("5m"))
+                for timeframe in frame_keys
+            }
+            valid_visual_frames = [
+                timeframe for timeframe, reading in current.items()
+                if reading
+                and reading.get("provider") == "PlatformsVisualNeedleReader"
+                and reading.get("verification_status") == "VISUAL_VALIDATED"
+                and reading.get("freshness_status") == "FRESH"
+            ]
+            runtime_status = "OBSERVING" if valid_visual_frames else "WAIT_DATA_SOURCE"
+            reason = (
+                "Runtime is consuming the latest calibrated visual reading records shared with the four dashboard tables."
+                if valid_visual_frames
+                else "Waiting for a fresh, calibrated visual needle reading from the TradingView widgets."
+            )
+            payload = {
+                "app": "PlatformsApp",
+                "runtime": "PlatformsRuntime",
+                "status": runtime_status,
+                "reason": reason,
+                "cycle_id": cycle_id,
+                "cycle_number": cycle,
+                "heartbeat_at": now(),
+                "provider": "PlatformsVisualNeedleReader",
+                "readings_received": len(valid_visual_frames),
+                "readings_by_timeframe": {
+                    timeframe: {
+                        "reading_id": reading.get("reading_id"),
+                        "value": reading.get("value"),
+                        "rating": reading.get("rating"),
+                        "verification_status": reading.get("verification_status"),
+                        "freshness_status": reading.get("freshness_status"),
+                    } if reading else {"status": "MISSING"}
+                    for timeframe, reading in current.items()
+                },
+                "e8_enabled": e8.enabled,
+                "e8_results": e8_results,
+                "execution_enabled": False,
+                "live_trading_enabled": False,
+            }
+            heartbeat_path.parent.mkdir(parents=True, exist_ok=True)
+            temp = heartbeat_path.with_suffix(".tmp")
+            temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            temp.replace(heartbeat_path)
+
+            signature = json.dumps({
+                "status": runtime_status,
+                "valid_visual_frames": valid_visual_frames,
+                "e8_results": {key: value.get("status") for key, value in e8_results.items()},
+            }, sort_keys=True)
+            if signature != last_audited_signature:
+                db.record_audit(
+                    event_id=f"evt_{uuid.uuid4().hex}",
+                    component="PlatformsRuntime",
+                    status=runtime_status,
+                    reason=reason,
+                    cycle_id=cycle_id,
+                    created_at=payload["heartbeat_at"],
+                    payload=payload,
+                )
+                last_audited_signature = signature
+            time.sleep(1.0)
+    finally:
+        lock.release()
+
+
+if __name__ == "__main__":
+    run()
+''', encoding="utf-8")
+
+# Publish a current state every stable sample; keep history change-driven.
+replace_once(
+    reader_path,
+    '''def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+''',
+    '''def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def timestamp_age_seconds(value: str | None) -> float | None:
+    if not value:
+        return None
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        return max(0.0, (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds())
+    except (TypeError, ValueError):
+        return None
+
+
+''',
+    "visual reader timestamp freshness helper",
+)
+
+old_publish = '''                        if result.get("status") == "VISUAL_ESTIMATE":
+                            previous = db.latest_reading(key)
+                            previous_value = None
+                            if previous and previous.get("value") not in (None, ""):
+                                try:
+                                    previous_value = float(previous["value"])
+                                except (TypeError, ValueError):
+                                    previous_value = None
+                            min_delta = float(vr_cfg.get("persist_min_value_delta", 0.004))
+                            should_persist = previous_value is None or abs(float(result["value"]) - previous_value) >= min_delta
+                            if should_persist:
+                                reading = {
+                                    "reading_id": f"vis_{key}_{uuid.uuid4().hex}",
+                                    "provider": "PlatformsVisualNeedleReader",
+                                    "symbol": cfg["tradingview"]["symbol"],
+                                    "timeframe": key,
+                                    "rating_type": "TRADINGVIEW_GAUGE_NEEDLE_POSITION_ESTIMATE",
+                                    "value": result["value"],
+                                    "rating": None,
+                                    "source_timestamp": capture_item.get("captured_at") or captured.get("captured_at"),
+                                    "captured_at": captured.get("captured_at"),
+                                    "received_at": now_iso(),
+                                    "processed_at": now_iso(),
+                                    "verification_status": "UNVALIDATED_VISUAL_ESTIMATE",
+                                    "freshness_status": "FRESH_SCREEN_CAPTURE",
+                                    "reading_kind": "CALIBRATED_VISUAL_NEEDLE_POSITION",
+                                    "source_reference": "ephemeral_memory_capture_sha256:" + str(capture_item.get("image_sha256", "")),
+                                }
+                                db.record_reading(reading)
+'''
+new_publish = '''                        if result.get("status") == "VISUAL_ESTIMATE":
+                            source_stamp = capture_item.get("captured_at") or captured.get("captured_at")
+                            max_age = float(vr_cfg.get("max_capture_age_seconds", 12.0))
+                            source_age = timestamp_age_seconds(source_stamp)
+                            freshness = "FRESH" if source_age is not None and source_age <= max_age else "STALE"
+                            origin_verified = bool(capture_item.get("provider_origin_verified"))
+                            visually_validated = (
+                                origin_verified
+                                and result.get("stability_status") == "STABLE"
+                                and int(result.get("stability_samples", 0) or 0) >= stability_sample_count
+                                and float(result.get("confidence", 0.0)) >= float(calibration.get(key, {}).get("min_confidence", 0.62))
+                                and freshness == "FRESH"
+                            )
+                            reading = {
+                                "reading_id": f"vis_{key}_{uuid.uuid4().hex}",
+                                "provider": "PlatformsVisualNeedleReader",
+                                "symbol": cfg["tradingview"]["symbol"],
+                                "timeframe": key,
+                                "rating_type": "TRADINGVIEW_GAUGE_VISUAL_NEEDLE_POSITION",
+                                "value": result["value"],
+                                "rating": result.get("rating") if result.get("rating_status") == "STABLE" else None,
+                                "source_timestamp": source_stamp,
+                                "captured_at": captured.get("captured_at"),
+                                "received_at": now_iso(),
+                                "processed_at": now_iso(),
+                                "verification_status": "VISUAL_VALIDATED" if visually_validated else "UNVALIDATED_VISUAL_ESTIMATE",
+                                "freshness_status": freshness,
+                                "reading_kind": "CALIBRATED_VISUAL_NEEDLE_POSITION",
+                                "rating_status": result.get("rating_status", "UNAVAILABLE"),
+                                "rating_color_margin_lab": result.get("rating_color_margin_lab"),
+                                "rating_reason": result.get("rating_status"),
+                                "stability_status": result.get("stability_status"),
+                                "stability_samples": result.get("stability_samples", 0),
+                                "confidence": result.get("confidence", 0.0),
+                                "provider_origin_verified": origin_verified,
+                                "source_reference": "ephemeral_memory_capture_sha256:" + str(capture_item.get("image_sha256", "")),
+                            }
+                            min_delta = float(vr_cfg.get("persist_min_value_delta", 0.004))
+                            db.publish_reading(reading, history_min_value_delta=min_delta)
+'''
+replace_once(reader_path, old_publish, new_publish, "visual reading record publication")
+
+# Table shows the classification from the same current SQLite record E8 consumes.
+dashboard_path = source_root / "ui" / "dashboard.py"
+old_table_start = '''    reading_id = latest_reading.get("reading_id") if latest_reading else "—"
+    db_age = None
+    db_value = None
+'''
+new_table_start = '''    reading_id = latest_reading.get("reading_id") if latest_reading else "—"
+    rating_labels = {
+        "STRONG_SELL": "بيع قوي",
+        "SELL": "بيع",
+        "NEUTRAL": "حياد",
+        "BUY": "شراء",
+        "STRONG_BUY": "شراء قوي",
+    }
+    db_rating = latest_reading.get("rating") if latest_reading else None
+    db_rating_text = rating_labels.get(db_rating, "غير متاح")
+    db_age = None
+    db_value = None
+'''
+replace_once(dashboard_path, old_table_start, new_table_start, "dashboard current rating display")
+
+old_table = '''    st.table([{
+        "الإطار": frame_key,
+        "رقم الشوكة": value_text,
+        "الموضع": position_text,
+        "الثقة": confidence,
+        "عمر آخر التقاط": age_text,
+        "حالة القراءة": status_text,
+    }])
+'''
+new_table = '''    rating_text = rating_labels.get(state.get("rating"), "غير متاح") if state.get("rating_status") == "STABLE" else db_rating_text
+    st.table([{
+        "الإطار": frame_key,
+        "رقم الشوكة": value_text,
+        "التصنيف": rating_text,
+        "الموضع": position_text,
+        "الثقة": confidence,
+        "عمر آخر التقاط": age_text,
+        "حالة القراءة": status_text,
+    }])
+'''
+replace_once(dashboard_path, old_table, new_table, "dashboard table classification column")
+replace_once(
+    dashboard_path,
+    'st.caption("يُحجب الرقم حتى تتوافر معايرة صحيحة ومصدر مؤكد وثلاث عينات مستقرة وصورة حديثة.")',
+    'st.caption("يُحجب الرقم أو التصنيف حتى تتوافر معايرة صحيحة، وإطار TradingView مؤكد، وثلاث عينات مستقرة، وتصوير حديث.")',
+    "dashboard visual validity guidance",
+)
+replace_once(
+    dashboard_path,
+    'else "معطّل — بانتظار اعتماد القراءة البصرية"',
+    'else "معطّل افتراضيًا — يقرأ السجل البصري المشترك عند التفعيل"',
+    "dashboard E8 disabled description",
+)
+
+# Update reading contract and configuration.
+contract_path = source_root / "protocol" / "PLATFORMS_READING_CONTRACT_v1.json"
+contract = json.loads(contract_path.read_text(encoding="utf-8"))
+contract["title"] = "PlatformsApp calibrated visual technical-rating reading"
+contract["properties"]["verification_status"]["enum"] = ["VISUAL_VALIDATED", "VERIFIED", "UNVERIFIED", "INVALID"]
+contract["properties"]["freshness_status"]["enum"] = ["FRESH", "STALE", "UNKNOWN"]
+contract["properties"]["rating"]["description"] = "One of the five rendered TradingView gauge color sectors, classified from the in-memory capture."
+contract["properties"]["value"]["description"] = "Calibrated visual estimate of the visible needle position in the [-1,+1] scale."
+contract_path.write_text(json.dumps(contract, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+config_path = source_root / "config" / "platforms.toml"
+config = config_path.read_text(encoding="utf-8")
+config = config.replace(
+    "# The widgets are for display. They do not expose the numeric needle value by API.",
+    "# The reader classifies the rendered needle and five visible color sectors from in-memory iframe captures."
+)
+config = config.replace(
+    "# Numeric output remains disabled for any timeframe without explicit visual calibration.",
+    "# No value or rating is published for a timeframe without explicit visual calibration and stable capture."
+)
+config = config.replace(
+    'provider = "none"\n# External numeric provider is separate; the calibrated visual needle reader publishes its own frame estimates.\nnumeric_reading_enabled = false',
+    'provider = "PlatformsVisualNeedleReader"\n# The visual reader publishes the shared value/rating record consumed by the table and E8.'
+)
+config = config.replace(
+    '# Strong-zone boundaries are deliberately unset until the original source values are proven.\nstrong_buy_min = ""\nstrong_sell_max = ""',
+    '# Strong zones are read from the first/last rendered color sectors; no numeric thresholds are hard-coded.'
+)
+config_path.write_text(config, encoding="utf-8")
+
+# Keep bundle documentation aligned with the actual reading path and outstanding limits.
+readme_path = source_root / "README_AR.md"
+readme = readme_path.read_text(encoding="utf-8")
+readme = readme.replace(
+    "بعد فحص الطرفية والحساب ومصدر القراءة الرقمي",
+    "بعد فحص بيئة Windows والطرفية والحساب وإكمال المعايرة البصرية لكل إطار"
+)
+readme = readme.replace(
+    "- عقد موحد أولي للقراءة، وواجهة Provider لإضافة مصدر بيانات لاحقًا.",
+    "- عقد موحد لقراءة الشوكة بصريًا، وتصنيف القطاعات الخمسة من ألوان القوس الظاهر، وسجل قراءة مشترك بين الجداول وE8."
+)
+readme = readme.replace(
+    "- نواة أولية لمحرك E8 تحافظ على استقلال الأطر وشرط توافق 1m مع 5m ومنع تكرار الإشارة داخل المنطقة القوية.",
+    "- محرك E8 يستهلك سجل القراءة المرئية نفسه الذي تعرضه الجداول، ويتحقق من الحداثة والثبات والتصنيف، مع شرط توافق 1m مع 5m ومنع تكرار الإشارة."
+)
+readme = readme.replace(
+    "قارئ الشوكة البصري مضاف إلى المصدر، لكنه يحتاج أولاً إلى تشغيل متصفح البرنامج ومعايرة هندسة الشوكة لكل إطار من لقطات الواجهة الفعلية. الرقم الناتج بعد المعايرة سيكون تقديراً لموضع الشوكة من الصورة، وليس قيمة داخلية أصلية تصدرها TradingView. لا يُنشر رقم عند غياب المعايرة أو ضعف الثقة، ولا تستخدم هذه التقديرات للتداول. راجع docs/VISUAL_NEEDLE_READER_AR.md وdocs/KNOWN_LIMITATIONS_AR.md.",
+    "قارئ الشوكة يصنف موضع الإبرة من اللقطة المرئية بعد معايرة كل إطار، ويقرأ لون القطاع الفعلي من القوس لا من حدود رقمية مخترعة. تتطلب كل قراءة أصل TradingView مؤكدًا وثلاث عينات مستقرة. يبقى التصنيف غير متاح إذا لم يستطع القارئ إثبات القطاعات الخمسة أو كانت الإبرة قرب حد ملتبس. تبقى E8 معطلة افتراضيًا إلى أن تراجع المعايرة وسياسات التداول على الجهاز."
+)
+readme = readme.replace(
+    "0.1.12-alpha — التقاط الملخصات في الذاكرة فقط، ومعايرة الصور من الذاكرة دون إنشاء ملفات PNG، وتحرير الصور بعد المعالجة، وثلاث عينات مستقرة، وجداول إطارات مستقلة تتحدث تلقائيًا. اجتاز البناء اختبارات Windows والاختبار الحي للأطر الأربعة والجداول.",
+    "0.1.13-alpha — التقاط ومعايرة في الذاكرة فقط، وتصنيف قطاعات الشراء/البيع الخمسة من ألوان القوس، وسجل حالي مستقل لكل إطار مع تاريخ محدود بالتغيّرات المهمة، وربط Runtime وE8 بسجل القراءة نفسه. التداول والتنفيذ الحي ما زالا معطلين."
+)
+readme_path.write_text(readme, encoding="utf-8")
+
+limitations_path = source_root / "docs" / "KNOWN_LIMITATIONS_AR.md"
+limitations = limitations_path.read_text(encoding="utf-8")
+limitations = limitations.replace(
+    "# القيود الفنية المعروفة — برنامج المنصات 0.1.12-alpha",
+    "# القيود الفنية المعروفة — برنامج المنصات 0.1.13-alpha"
+)
+limitations = limitations.replace(
+    "أي رقم يظهر بعد المعايرة هو **تقدير بصري لموضع الشوكة** وليس القيمة الداخلية الأصلية لـTradingView. ويظل E8 معطلاً حتى تتم مقارنة التقدير على الجهاز مع حركة الشوكة الفعلية وإثبات الدقة والاستقرار. راجع docs/VISUAL_NEEDLE_READER_AR.md.",
+    "أي رقم يظهر بعد المعايرة هو **تقدير بصري لموضع الشوكة**، ويصنف القارئ الحالة من لون القطاع المرئي في القوس. لا يخترع النظام حدودًا رقمية للشراء/البيع القوي؛ إذا لم يثبت خمسة قطاعات لونية مرتبة أو اقتربت الإبرة من حد ملتبس، يبقى التصنيف غير متاح. ويظل E8 معطلاً افتراضيًا حتى مراجعة المعايرة وسياسات التداول على جهاز التشغيل."
+)
+limitations = limitations.replace(
+    "هناك نواة منطقية أولية فقط. حدود مناطق القوة الرقمية، دقة المصدر، نافذة حداثة كل إطار، وكيفية تطابق التصنيف مع القيمة الرقمية لم تُعاير بعد. لذلك E8 معطّل في الإعدادات. لا يجوز تفعيله بمجرد وصول قيمة من ملف يدوي أو من مصدر غير موثق.",
+    "أصبح E8 يستهلك سجل القراءة المرئية المشترك بعد تحقق المعايرة والثبات وأصل TradingView وتصنيف القطاع اللوني. يظل E8 معطلاً افتراضيًا حتى فحص المعايرة الإنتاجية ونوافذ الحداثة وسياسات التعارض وتعدد المراكز وإعادة الدخول؛ لا يعني اكتمال مسار القراءة جاهزية التداول الحي."
+)
+limitations_path.write_text(limitations, encoding="utf-8")
+
+verification_path = source_root / "docs" / "BUILD_VERIFICATION.txt"
+verification_path.write_text("""PlatformsApp 0.1.13-alpha — Windows release verification
+Verification details are generated by the current GitHub Actions run.
+
+Design:
+- Needle position is calibrated separately for 1m, 5m, 15m and 1h.
+- Five rating sectors are inferred from the ordered colors actually rendered on each gauge.
+- A rating is withheld when five distinct ordered sectors cannot be established or the pointer is ambiguous at a color boundary.
+- Each frame requires three stable samples and a verified TradingView child-frame origin.
+- Live captures and calibration previews are decoded from transient memory; no PNG files are written or retained.
+- One current reading record per frame is shared by the dashboard and E8; change-driven history limits SQLite growth.
+
+Release and safety:
+- E8 remains disabled by default pending production calibration and strategy policy review.
+- MIR8 is a non-trading scaffold; no MT5 orders are sent.
+- Live trading is disabled.
+- User Windows desktop, target MT5 account, MQL5 compilation, broker symbol and risk settings require local verification.
+""", encoding="utf-8")
+
+print("Applied five-sector visual rating, shared current-reading storage, E8 visual contract and Runtime integration.")
