@@ -6,6 +6,7 @@ from typing import Any
 
 import cv2
 import numpy as np
+from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -205,12 +206,49 @@ def main() -> int:
             if category=="NEUTRAL" and abs(value)>.25: raise AssertionError(f"{key}: neutral arc conflicts with {value}")
             readings[key]={"value":value,"angle_deg":item["angle_deg"],"confidence":item["confidence"],"angle_spread_deg":item["angle_spread_deg"],"stability_samples":item["stability_samples"],"arc_category":category,"reading_id":stored.get("reading_id"),"timeframe":row["timeframe"],"image_retention":"TRANSIENT_MEMORY_ONLY"}
         stage = "verifying per-widget tables and overview values"
-        def latest_database_values() -> dict[str, str]:
+        def timestamp_age_seconds(stamp: str | None) -> float | None:
+            if not stamp:
+                return None
+            try:
+                parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                return max(0.0, (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds())
+            except (TypeError, ValueError):
+                return None
+
+        def latest_display_values() -> dict[str, str]:
             values: dict[str, str] = {}
+            live_status = read_json(status_path)
+            max_age = float(cfg.get("visual_reader", {}).get("max_capture_age_seconds", 8.0))
             for frame_key in keys:
+                state = live_status.get("frames", {}).get(frame_key, {})
+                state_age = timestamp_age_seconds(state.get("source_timestamp"))
+                state_stable = (
+                    state.get("status") == "VISUAL_ESTIMATE"
+                    and state.get("stability_status") == "STABLE"
+                    and int(state.get("stability_samples", 0)) >= 3
+                    and state.get("provider_origin_verified") is True
+                    and state.get("value") is not None
+                    and state_age is not None
+                    and state_age <= max_age
+                )
+                if state_stable:
+                    values[frame_key] = f'{float(state["value"]):+.4f}'
+                    continue
+
                 current = db.latest_reading(frame_key)
                 if not current or current.get("value") in (None, ""):
                     raise AssertionError(f"No current SQLite reading is available for {frame_key}")
+                payload = json.loads(current.get("payload_json") or "{}")
+                db_age = timestamp_age_seconds(current.get("source_timestamp") or current.get("processed_at"))
+                valid_db_value = (
+                    current.get("provider") == "PlatformsVisualNeedleReader"
+                    and payload.get("reading_kind") == "VISUAL_ESTIMATE_NOT_OFFICIAL_TRADINGVIEW_VALUE"
+                    and db_age is not None and db_age <= max_age
+                )
+                if not valid_db_value:
+                    raise AssertionError(f"No recent stable database fallback is available for {frame_key}: age={db_age}")
                 values[frame_key] = f'{float(current["value"]):+.4f}'
             return values
 
@@ -220,7 +258,7 @@ def main() -> int:
             last_body = ""
             while time.monotonic() < deadline:
                 last_body = target_page.locator("body").inner_text(timeout=10000)
-                last_values = latest_database_values()
+                last_values = latest_display_values()
                 if all(value in last_body for value in last_values.values()):
                     return last_values
                 target_page.wait_for_timeout(500)
