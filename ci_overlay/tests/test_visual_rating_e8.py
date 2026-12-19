@@ -91,6 +91,8 @@ def visual_reading(
         "rating_type": "TRADINGVIEW_GAUGE_VISUAL_NEEDLE_POSITION",
         "value": value,
         "rating": rating,
+        "rating_sector_fraction": (float(value) + 1.0) / 2.0,
+        "rating_boundary_fractions": [0.25, 0.45, 0.55, 0.75],
         "source_timestamp": now,
         "received_at": now,
         "processed_at": now,
@@ -168,7 +170,7 @@ class VisualRatingAndE8Tests(unittest.TestCase):
                 ).fetchone()[0]
             self.assertEqual(history_count, 1)
 
-            third = visual_reading("r3", "5m", "STRONG_BUY", 0.303)
+            third = visual_reading("r3", "5m", "STRONG_BUY", 0.82)
             db.publish_reading(third, history_min_value_delta=0.004)
             with db.session() as conn:
                 history_count = conn.execute(
