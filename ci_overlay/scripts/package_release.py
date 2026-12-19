@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path.cwd()
 SOURCE = ROOT / "_ci_source"
 DIST = ROOT / "dist"
-VERSION = "0.1.12-alpha"
+VERSION = "0.1.13-alpha"
 ARCHIVE_NAME = f"PlatformsApp_{VERSION}.zip"
 
 EXCLUDED_DIRS = {
@@ -167,7 +167,7 @@ def main() -> None:
             "live_trading_enabled": False,
             "e8_enabled": False,
             "mir8_execution_implemented": False,
-            "tradingview_numeric_value_provider": None,
+            "reading_method": "Calibrated in-memory visual needle reading and five rendered gauge color sectors",
             "ui": {
                 "framework": "Streamlit",
                 "tabs": ["نظرة عامة", "ملخصات TradingView", "الالتقاط والمعايرة", "اتصال MT5 والتنفيذ", "سجل الأحداث"],
@@ -188,11 +188,19 @@ def main() -> None:
                 "image_buffer_release": "immediately after needle detection",
                 "calibration_images": "transient in-memory PNG bytes; released after calibration or skip",
                 "real_widget_calibration_verified": False,
-                "numeric_output": "calibrated visual estimate of each visible needle position",
+                "numeric_output": "calibrated visual needle position; rating classified from the five rendered color sectors",
             },
             "database": {
                 "sqlite_session_lifecycle": "commit_or_rollback_and_always_close",
                 "readings_persisted_without_images": True,
+                "current_readings": "one upserted row per timeframe shared by dashboard and E8",
+                "reading_history": "append only on material value, rating, validation or freshness changes and before signal references",
+            },
+            "visual_rating": {
+                "method": "five ordered color sectors clustered from the rendered TradingView gauge arc in memory",
+                "numeric_thresholds_hardcoded": False,
+                "ambiguous_sector": "rating_withheld",
+                "rating_requires_three_sample_consensus": True,
             },
             "verification": {
                 "windows_automated_tests": f"{passed_tests} passed",
