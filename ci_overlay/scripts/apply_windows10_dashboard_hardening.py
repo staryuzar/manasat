@@ -378,7 +378,7 @@ def patch_version_and_requirements() -> None:
         '"tabs": ["الملخص التنفيذي", "تفاصيل النظام", "المعايرة والالتقاط", "اتصال MT5", "سجل الأحداث"],',
         "release manifest dashboard tabs",
     )
-    meta_anchor = '            "platform": "Windows x64 compatible",'
+    meta_anchor = '        "platform": "Windows x64 compatible",'
     packager_text = replace_once(
         packager_text,
         meta_anchor,
