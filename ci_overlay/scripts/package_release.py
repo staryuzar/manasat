@@ -208,6 +208,14 @@ def main() -> None:
                 "ambiguous_sector": "rating_withheld",
                 "rating_requires_three_sample_consensus": True,
             },
+            "decision_engine": {
+                "engine": "E8",
+                "reads_shared_dashboard_sqlite_record": True,
+                "timeframe_decisions_independent": True,
+                "cross_timeframe_confirmation_required": False,
+                "cross_timeframe_conflict_policy": "not activated; requires strategy approval before command emission",
+                "enabled_by_default": False,
+            },
             "verification": {
                 "windows_automated_tests": f"{passed_tests} passed",
                 "windows_automated_tests_skipped": skipped,
