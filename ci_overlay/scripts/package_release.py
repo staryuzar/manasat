@@ -22,7 +22,7 @@ EXCLUDED_DIRS = {
     "source_bundle", "node_modules", "dist", "build",
 }
 EXCLUDED_ROOTS = {"data", "logs", "artifacts", "reports"}
-EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log", ".sqlite", ".sqlite3", ".db"}
+EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log", ".sqlite", ".sqlite3", ".db", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
 EXCLUDED_NAMES = {
     ".env", ".env.local", ".env.production", "stop_visual_reader.request",
     "visual_reader_status.json", "platforms.sqlite3", "platforms.sqlite3-wal",
@@ -207,7 +207,7 @@ def main() -> None:
                 raise SystemExit(f"Required file was not packaged: {required_name}")
         unsafe = [
             name for name in names
-            if name.lower().endswith((".sqlite", ".sqlite3", ".db", ".png", ".jpg", ".jpeg"))
+            if name.lower().endswith((".sqlite", ".sqlite3", ".db", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"))
             or "__pycache__" in name or ".pytest_cache" in name
         ]
         if unsafe:
