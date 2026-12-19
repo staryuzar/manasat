@@ -270,9 +270,14 @@ reader_path.write_text(reader, encoding="utf-8")
 dashboard_path = SRC / "ui" / "dashboard.py"
 dashboard = dashboard_path.read_text(encoding="utf-8")
 root_anchor = 'ROOT = Path(CFG["_root"])\n'
-root_replacement = root_anchor + 'calibration_path = ROOT / "config" / "gauge_calibration.json"\n'
+root_replacement = (
+    root_anchor
+    + 'calibration_path = resolve_path(CFG, CFG["visual_reader"]["calibration_path"])\n'
+    + 'heartbeat_path = resolve_path(CFG, CFG["storage"]["heartbeat_path"])\n'
+    + 'visual_status_path = resolve_path(CFG, CFG["visual_reader"]["status_path"])\n'
+)
 if dashboard.count(root_anchor) != 1:
-    raise RuntimeError("Dashboard calibration path insertion anchor mismatch")
+    raise RuntimeError("Dashboard calibration/status path insertion anchor mismatch")
 dashboard = dashboard.replace(root_anchor, root_replacement, 1)
 if "import math" not in dashboard:
     dashboard = dashboard.replace("import json\n", "import json\nimport math\n", 1)
@@ -333,6 +338,15 @@ timestamp_anchor = '''def timestamp_age_seconds(value: str | None) -> float | No
 
 '''
 timestamp_replacement = timestamp_anchor + '''MAX_READING_AGE_SECONDS = float(CFG.get("visual_reader", {}).get("max_capture_age_seconds", 12.0))
+
+# Initial status snapshots required by the first render of all dashboard tabs.
+heartbeat = read_json(heartbeat_path)
+visual_status = read_json(visual_status_path)
+visual_frames = visual_status.get("frames", {}) if isinstance(visual_status.get("frames", {}), dict) else {}
+runtime_status = heartbeat.get("status", "لم يبدأ")
+reader_status = visual_status.get("status", "لم يبدأ")
+reader_updated = visual_status.get("updated_at") or visual_status.get("captured_at")
+reader_age = timestamp_age(reader_updated)
 
 
 def current_calibration_state() -> dict[str, Any]:
@@ -508,6 +522,39 @@ def render_frame_reading_table(frame_key: str, frame_label: str) -> None:
 '''
 dashboard = dashboard[:frag_start] + new_fragment + dashboard[frag_end:]
 
+health_start = dashboard.index("# The compact health strip")
+health_end = dashboard.index("\n\nif st.button", health_start)
+dynamic_health = '''# The compact health strip refreshes independently of the selected tab.
+@st.fragment(run_every=max(1.0, float(CFG.get("visual_reader", {}).get("capture_interval_seconds", 2.0))))
+def render_compact_health_strip() -> None:
+    current_heartbeat = read_json(heartbeat_path)
+    current_reader = read_json(visual_status_path)
+    current_runtime_status = current_heartbeat.get("status", "لم يبدأ")
+    current_reader_status = current_reader.get("status", "لم يبدأ")
+    current_reader_updated = current_reader.get("updated_at") or current_reader.get("captured_at")
+    heartbeat_fresh, _heartbeat_age, _heartbeat_reason = source_timestamp_is_fresh(
+        current_heartbeat.get("heartbeat_at"), 5.0
+    )
+    reader_fresh, _reader_age, _reader_reason = source_timestamp_is_fresh(
+        current_reader_updated, MAX_READING_AGE_SECONDS
+    )
+    if not heartbeat_fresh:
+        current_runtime_status = "متوقف أو متأخر — النبضة قديمة"
+    if not reader_fresh:
+        current_reader_status = "متأخر — لا توجد دورة التقاط حديثة"
+    current_calibrations = current_calibration_state()
+    calibration_count = sum(calibration_is_ready(current_calibrations.get(key)) for key in FRAME_KEYS)
+    health = st.columns(4, gap="medium")
+    health[0].metric("حالة Runtime", current_runtime_status)
+    health[1].metric("قارئ الشوكة", current_reader_status)
+    health[2].metric("معايرة الإطارات", f"{calibration_count} / 4")
+    health[3].metric("آخر دورة التقاط", timestamp_age(current_reader_updated))
+
+
+render_compact_health_strip()
+'''
+dashboard = dashboard[:health_start] + dynamic_health + dashboard[health_end:]
+
 old_overview = '''        status = frame_status.get("status", "WAITING_FOR_CAPTURE")
         is_ready = status == "VISUAL_ESTIMATE" and frame_status.get("value") is not None
         value_text = f"{float(frame_status['value']):+.4f}" if is_ready else "غير متاح"
@@ -576,12 +623,6 @@ dashboard = dashboard.replace(
     "التقاط التشغيل اليومي يعمل في الذاكرة فقط ولا ينشئ أرشيف PNG.",
     "التقاط التشغيل اليومي يعمل في الذاكرة فقط ولا ينشئ أرشيف PNG. تُحجب القراءة تلقائيًا عند انتهاء نافذة الحداثة."
 )
-health_metric_old = 'health[2].metric("معايرة الإطارات", f"{ready_calibrations} / 4")'
-health_metric_new = "with health[2]:\n        render_calibration_health()"
-if dashboard.count(health_metric_old) != 1:
-    raise RuntimeError("Dynamic calibration health metric anchor mismatch")
-dashboard = dashboard.replace(health_metric_old, health_metric_new, 1)
-
 capture_metric_old = 'status_cols[2].metric("معايرات مكتملة", f"{ready_calibrations}/4")'
 capture_metric_new = "with status_cols[2]:\n        render_calibration_health()"
 if dashboard.count(capture_metric_old) != 1:
@@ -592,6 +633,20 @@ dashboard = dashboard.replace(
     "calibration_is_ready(calibration.get(key))",
     "calibration_is_ready(current_calibration_state().get(key))",
 )
+required_dashboard_symbols = (
+    "heartbeat_path = resolve_path(",
+    "visual_status_path = resolve_path(",
+    "calibration_path = resolve_path(",
+    "heartbeat = read_json(heartbeat_path)",
+    "visual_status = read_json(visual_status_path)",
+    "runtime_status = heartbeat.get(",
+    "reader_status = visual_status.get(",
+    "def render_compact_health_strip()",
+)
+missing_symbols = [item for item in required_dashboard_symbols if item not in dashboard]
+if missing_symbols:
+    raise RuntimeError(f"Generated dashboard is missing required live status setup: {missing_symbols}")
+compile(dashboard, str(dashboard_path), "exec")
 dashboard_path.write_text(dashboard, encoding="utf-8")
 
 
