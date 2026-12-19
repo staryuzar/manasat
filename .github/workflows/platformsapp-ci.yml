@@ -66,7 +66,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply capture recovery overlay; see _ci_source/data/live_capture/apply_capture_recovery_overlay.log.' }
           python -m py_compile ci_overlay/scripts/apply_freshness_hardening_overlay.py
           if ($LASTEXITCODE -ne 0) { throw 'Freshness hardening overlay syntax check failed.' }
-          python ci_overlay/scripts/apply_freshness_hardening_overlay.py
+          python ci_overlay/scripts/apply_freshness_hardening_overlay.py 2>&1 | Tee-Object -FilePath '_ci_source/data/live_capture/apply_freshness_hardening_overlay.log'
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply source freshness and E8/dashboard hardening overlay.' }
           Copy-Item 'ci_overlay/tests/test_capture_retry.py' '_ci_source/tests/test_capture_retry.py' -Force
           Copy-Item 'ci_overlay/tests/test_freshness_guards.py' '_ci_source/tests/test_freshness_guards.py' -Force
@@ -130,6 +130,10 @@ jobs:
           path: |
             _ci_source/platforms/visual_reader.py
             _ci_source/platforms/visual_calibrator.py
+            _ci_source/platforms/freshness.py
+            _ci_source/platforms/e8.py
+            _ci_source/platforms/runtime.py
+            _ci_source/ui/dashboard.py
             _ci_source/config/platforms.toml
             _ci_source/data/live_capture/*.log
             _ci_source/data/live_capture/*.json
