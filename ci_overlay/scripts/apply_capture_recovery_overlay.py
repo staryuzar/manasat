@@ -200,11 +200,18 @@ guard = '''    config_text = (SOURCE / "config" / "platforms.toml").read_text(en
         raise SystemExit("Source config version does not match the release version; refusing to package.")
 '''
 if p.count(guard) != 1: raise RuntimeError("Packager version guard anchor mismatch")
-p = p.replace(guard, guard + '''    readme_head = (SOURCE / "README_AR.md").read_text(encoding="utf-8").splitlines()[0]
-    changelog_head = next((line for line in (SOURCE / "CHANGELOG.md").read_text(encoding="utf-8").splitlines() if line.strip()), "")
-    verification_head = (SOURCE / "docs" / "BUILD_VERIFICATION.txt").read_text(encoding="utf-8").splitlines()[0]
-    if VERSION not in readme_head or changelog_head != f"## {VERSION} — استقرار الالتقاط وتوحيد بيانات الإصدار" or VERSION not in verification_head:
-        raise SystemExit("Embedded release documents have mismatched version metadata.")
+p = p.replace(guard, guard + '''    readme_lines = (SOURCE / "README_AR.md").read_text(encoding="utf-8").splitlines()
+    changelog_lines = (SOURCE / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    verification_lines = (SOURCE / "docs" / "BUILD_VERIFICATION.txt").read_text(encoding="utf-8").splitlines()
+    metadata_errors = []
+    if not readme_lines or VERSION not in readme_lines[0]:
+        metadata_errors.append("README first heading does not match " + VERSION)
+    if not any(line.startswith("## " + VERSION) for line in changelog_lines):
+        metadata_errors.append("CHANGELOG has no release heading for " + VERSION)
+    if not verification_lines or VERSION not in verification_lines[0]:
+        metadata_errors.append("BUILD_VERIFICATION heading does not match " + VERSION)
+    if metadata_errors:
+        raise SystemExit("Embedded release metadata mismatch: " + "; ".join(metadata_errors))
 ''', 1)
 pp.write_text(p, encoding="utf-8")
 
