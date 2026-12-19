@@ -78,4 +78,90 @@ new_capture_panel = "    preview_cols = st.columns(2, gap=\"large\")\n    for in
 replace_once(old_capture_panel, new_capture_panel, "transient capture tab")
 
 source_path.write_text(source, encoding="utf-8")
+
+def update_doc(relative_path: str, replacements: list[tuple[str, str]]) -> None:
+    path = root / "_ci_source" / relative_path
+    if not path.exists():
+        raise RuntimeError(f"Missing documentation file: {relative_path}")
+    content = path.read_text(encoding="utf-8")
+    for old_text, new_text in replacements:
+        count = content.count(old_text)
+        if count != 1:
+            raise RuntimeError(f"Expected one documentation anchor in {relative_path}; found {count}: {old_text[:80]!r}")
+        content = content.replace(old_text, new_text, 1)
+    path.write_text(content, encoding="utf-8")
+
+update_doc("README_AR.md", [
+    ("- معاينة صور PNG الأربع المحفوظة، مع زر لفتح أداة المعايرة ومجلد الصور على Windows.", "- عرض حالة الالتقاط وأبعاد آخر لقطة محللة لكل إطار، دون حفظ صور PNG أثناء التشغيل اليومي."),
+    ("6. يعمل قارئ الشوكة كخدمة مستقلة ويحدث حالة كل إطار كل ثانيتين. لا تعرض الواجهة رقمًا حتى تكتمل المعايرة البصرية لذلك الإطار.", "6. يعمل قارئ الشوكة كخدمة مستقلة بدورة التقاط 0.75 ثانية. تُحلل الصور في الذاكرة وتُحرر بعد القراءة؛ لا تعرض الواجهة رقمًا حتى تكتمل المعايرة البصرية وثلاث عينات مستقرة لذلك الإطار."),
+    ("8. بعد ظهور الإطارات الأربعة وحفظ صورها، شغّل `Calibrate_Platforms.bat`. لكل إطار انقر محور الشوكة أولاً، ثم نقطة نهاية التدريج `−1.0`، ثم نقطة نهاية التدريج `+1.0`. احرص على اختيار نهايتي القوس لا رأس الشوكة الحالي.", "8. بعد ظهور الإطارات الأربعة، شغّل `Calibrate_Platforms.bat`. تلتقط أداة المعايرة صورة مؤقتة لكل إطار عند الحاجة، وتطلب ثلاث نقرات: محور الشوكة ثم طرف التدريج `−1.0` ثم طرف التدريج `+1.0`. تُحذف الصورة المؤقتة بعد اعتماد المعايرة أو تخطي الإطار."),
+    ("- اختبار Chromium/CDP للالتقاط الاصطناعي، واختبار Windows منفصل يحاول تحميل Widgets الحقيقية داخل لوحة Streamlit ويشترط ظهور نطاق TradingView وصور PNG فعلية للأطر الأربعة.", "- اختبار Chromium/CDP للالتقاط الاصطناعي، واختبار Windows حي يتحقق من أصل TradingView للأطر الأربعة ومن تحليل الصور في الذاكرة ووصول القراءات إلى SQLite والجداول الأربعة."),
+    ("- ملف `.github/workflows/platformsapp-ci.yml` يشغّل الاختبارات على عامل Windows سحابي، ويرفع صور الاختبار وسجلاته كـArtifact. اجتياز الاختبار الحي يعتمد على إتاحة TradingView من شبكة العامل وقت التشغيل.", "- ملف `.github/workflows/platformsapp-ci.yml` يشغّل الاختبارات على عامل Windows سحابي. لا تُرفع صور الالتقاط في Artifacts؛ تُرفع سجلات ونتائج التحقق غير الصورية فقط."),
+    ("- اجتازت الحزمة محلياً 17 اختباراً. في مسح اصطناعي لـ17 زاوية كانت كل القراءات ضمن 0.0044 تقريباً كأقصى خطأ مطلق من مقياس `[-1,+1]`. هذه دقة اختبار صناعي وليست دقة مثبتة على Widgets حقيقية. اختبار Windows الحي سيحاول إثبات تحميل Widgets والتقاطها، ثم يجب فحص صورها ومعايرتها بصورة مستقلة.", "- اجتازت مجموعة Windows الوحدوية والاصطناعية 27 اختباراً، كما نجح اختبار TradingView الحي للأطر الأربعة والجداول. لا يثبت ذلك دقة المعايرة الإنتاجية أو خطأ صفر؛ يلزم ضبط المعايرة على جهاز التشغيل وقياس الخطأ مقابل صور حقيقية معنونة."),
+    ("`0.1.8-alpha` — تشديد الالتقاط بالتحقق من نطاق TradingView وصلاحية الصورة، حذف اللقطات القديمة عند الفشل، ورفض معايرة ذات نسبة أبعاد مختلفة. كاشف الشوكة أصبح يجمع حافتي الإبرة ويعيد ملاءمة اتجاههما على مستوى البكسل. أضيف اختبار Windows حي يحاول تحميل Widgets الأربعة الحقيقية. لا تُعد النسخة جاهزة للتداول حتى تجتاز صور TradingView الحقيقية واختبار معايرة موثقاً لكل إطار على جهاز التشغيل.", "`0.1.11-alpha` — التقاط مؤقت داخل الذاكرة، تحرير الصورة بعد القراءة، رفض صور التحميل غير المكتملة، ثلاث عينات مستقرة، وجداول إطارات تُحدّث تلقائياً. اجتاز المصدر اختبار Windows حي للأطر الأربعة والجداول، لكن المعايرة الإنتاجية لكل إطار ما زالت مطلوبة على جهاز التشغيل، ولا تُستخدم القراءات في التداول."),
+])
+
+update_doc("docs/VISUAL_NEEDLE_READER_AR.md", [
+    ("5. يلتقط Body للإطار، ثم يفحص أن PNG قابلة للقراءة، وأبعادها كافية، وتنوع البكسلات وكثافة الحواف غير دالة على إطار فارغ.", "5. يلتقط Body للإطار إلى بايتات PNG في الذاكرة، ثم يفحص الأبعاد وتنوع البكسلات وكثافة الحواف ووجود قوس ملون؛ تُرفض صورة التحميل الرمادية أو الفارغة."),
+    ("6. يحفظ الصورة مؤقتاً ثم يستبدل الصورة السابقة كتابةً بطريقة ذرية. إذا فشل الالتقاط، يحذف الصورة القديمة حتى لا تظهر على أنها حديثة.", "6. لا يكتب صورة الالتقاط اليومي إلى القرص. تبقى بايتات PNG في ذاكرة عملية القارئ حتى انتهاء الكشف، ثم تُحرر مباشرة؛ لا يوجد ملف latest ولا أرشيف صور."),
+    ("7. يسجل وقت الصورة وحجمها وبصمة SHA-256 ومعلومات التحقق من نطاق المصدر.", "7. يسجل وقت الالتقاط وأبعاده وحجمه وبصمة SHA-256 ومعلومات التحقق من نطاق المصدر في حالة القراءة، من دون تخزين محتوى الصورة."),
+    ("يحتوي `config/gauge_calibration.json` على مفاتيح الإطارات الأربعة بقيم فارغة عمداً. لا تملأها بتخمين. بعد تشغيل البرنامج وانتظار التقاط الإطارات الأربعة، شغّل `Calibrate_Platforms.bat`. تعرض الأداة اللقطات واحدة تلو الأخرى وتطلب ثلاث نقرات لكل إطار: مركز محور الشوكة، وطرف التدريج الأدنى `−1.0`، وطرف التدريج الأعلى `+1.0`. يجب اختيار طرفي القوس المرئيين، لا موضع الشوكة الحالي.", "يحتوي `config/gauge_calibration.json` على مفاتيح الإطارات الأربعة بقيم فارغة عمداً. لا تملأها بتخمين. بعد تشغيل البرنامج وظهور Widgets، شغّل `Calibrate_Platforms.bat`. تلتقط الأداة صورة مؤقتة لكل إطار عند الحاجة وتعرضها واحدة تلو الأخرى؛ انقر ثلاث نقاط: مركز محور الشوكة، وطرف التدريج الأدنى `−1.0`، وطرف التدريج الأعلى `+1.0`. يحذف ملف الصورة المؤقت بعد حفظ النقاط أو تخطي الإطار."),
+    ("- تحفظ الصور الأربع كملفات `latest` يتم استبدالها، لا كأرشيف ينمو بلا توقف.", "- لا تحفظ صور التشغيل اليومية على القرص؛ تلتقط الصور في الذاكرة وتُحرر بعد تحليل الشوكة."),
+    ("- إذا فشل الالتقاط الحالي، يحذف ملف الصورة السابق لذلك الإطار ويحول الحالة إلى غير متاح.", "- إذا فشل الالتقاط الحالي أو لم يكتمل رسم القوس الملون، لا ينشر القارئ رقماً لذلك الإطار."),
+    ("`tests/live_tradingview_windows.py` يشغل لوحة Streamlit الحقيقية داخل عامل Windows، ويطلق Chromium عبر CDP، ثم ينتظر حتى تظهر إطارات TradingView الأربعة فعلياً وتنجح صورها. يرفع Workflow صور الالتقاط والسجلات كـArtifact. لا يثبت هذا الاختبار وحده صحة معايرة الشوكة؛ بعد نجاحه يجب مراجعة الصور وتحديد نقاط المعايرة لكل إطار.", "`tests/live_tradingview_windows.py` يشغل لوحة Streamlit الحقيقية داخل عامل Windows، ويطلق Chromium عبر CDP، ويتحقق من أصل TradingView للأطر الأربعة، وقراءة الشوكة بثلاث عينات مستقرة، وتسجيلها في SQLite وظهورها في الجداول. يتحقق الاختبار أيضاً من عدم بقاء ملفات PNG على القرص. لا يثبت الاختبار وحده دقة المعايرة الإنتاجية؛ يلزم ضبط نقاط كل إطار على جهاز التشغيل."),
+])
+
+update_doc("docs/KNOWN_LIMITATIONS_AR.md", [
+    ("# القيود الفنية المعروفة — برنامج المنصات 0.1.8-alpha", "# القيود الفنية المعروفة — برنامج المنصات 0.1.11-alpha"),
+    ("الكاشف الآن يتحقق من نطاق TradingView ومن صلاحية صورة PNG، ويزيل الصور القديمة عند فشل دورة الالتقاط؛ كما يدمج حافتي الإبرة ويعيد ملاءمة اتجاه البكسلات.", "الكاشف الآن يتحقق من نطاق TradingView ومن اكتمال رسم القوس الملون، ويحلل بايتات PNG في الذاكرة ثم يحررها فوراً دون إنشاء ملفات صور تشغيلية؛ كما يدمج حافتي الإبرة ويعيد ملاءمة اتجاه البكسلات."),
+    ("أُضيف اختبار تكاملي يشغّل Chromium حقيقياً، ويتصل به عبر CDP، ثم يحدد أربعة إطارات HTML اصطناعية بعناوين مطابقة لما تستخدمه لوحة البرنامج، ويلتقط صورة PNG مستقلة لكل إطار. اجتاز الاختبار الاصطناعي محلياً، وهو يثبت مسار CDP فقط. أضيف اختبار Windows حيّ يحاول تحميل Widgets الحقيقية والتحقق من نطاق TradingView والتقاط PNG؛ تبقى نتيجته رهناً بتشغيل GitHub Actions وشبكة العامل. حتى نجاحه لا يثبت وحده دقة معايرة الشوكة، ولا يثبت التوافق على جهاز Windows الفعلي.", "نجح اختبار Windows الحي في التحقق من Widgets الأربعة الحقيقية ومن وصول قراءات مستقرة إلى SQLite والجداول، كما تحقق من عدم بقاء ملفات PNG على القرص. لا يثبت هذا وحده دقة المعايرة الإنتاجية، ولا يثبت التوافق على جهاز Windows الفعلي."),
+    ("`Calibrate_Platforms.bat` و`platforms.visual_calibrator` يقدمان آلية مساعدة لتسجيل هندسة كل عداد من صورة ملتقطة.", "`Calibrate_Platforms.bat` و`platforms.visual_calibrator` يلتقطان صوراً مؤقتة عند طلب المعايرة فقط، ثم يحذفان ملف كل صورة بعد حفظ النقاط أو تخطي الإطار."),
+])
+
+
+# Current build verification replaces the stale 0.1.8-alpha report.
+(root / "_ci_source" / "docs" / "BUILD_VERIFICATION.txt").write_text("""PlatformsApp 0.1.11-alpha — Windows release verification
+Date: 2026-12-19
+
+Source validation:
+- Python compileall: passed on Windows CI and on the downloaded release archive.
+- Windows automated suite: 27 passed.
+- Real TradingView Windows E2E: passed for 1m, 5m, 15m and 1h widgets.
+- Each frame reached a three-sample stable visual estimate and its latest reading was reconciled with SQLite.
+- All four per-widget reading tables rendered current, recent SQLite values.
+- Capture and calibration UI contract: runtime images are transient; no persistent PNG archive is used.
+- Sequential screenshot capture across four widgets: 0.265 seconds in the passing Windows run.
+- Release archive CRC and SHA-256 verification: passed; no database, screenshot or log files included.
+
+Important limits:
+- Production calibration for each timeframe remains intentionally empty and must be performed on the target Windows device.
+- CI calibration is temporary and is not bundled in the release.
+- The visual value is an estimate of needle position, not an official numeric TradingView value.
+- Synthetic accuracy tests do not establish absolute accuracy on all real TradingView layouts or display scales.
+- The target device, Chrome/Edge rendering, MT5 account identity and broker symbol specifications still require local verification.
+
+Safety state:
+- E8 disabled.
+- MIR8 execution not implemented/enabled.
+- Execution command bus disabled.
+- Live trading disabled.
+""", encoding="utf-8")
+
+# Add a release-specific changelog entry without removing earlier history.
+changelog = root / "_ci_source" / "CHANGELOG.md"
+changelog_text = changelog.read_text(encoding="utf-8")
+entry = """## 0.1.11-alpha — التقاط مؤقت في الذاكرة وتحقق Windows حي
+
+- نقل صور ملخصات TradingView إلى الذاكرة فقط؛ لا تُكتب صور PNG إلى القرص أثناء التشغيل اليومي.
+- تحرير بيانات الصورة بعد الكشف، ورفض الصور الرمادية أو غير المكتملة قبل التحليل.
+- تسريع دورة الالتقاط إلى 0.75 ثانية مع إبقاء بوابة الثبات من ثلاث عينات.
+- تحديث جداول الإطارات لتحتفظ بآخر قراءة حديثة ومستقرة أثناء التحقق من العينة التالية، وإخفاء القراءة بعد انتهاء صلاحيتها.
+- جعل تبويب الالتقاط والمعايرة يعرض حالة كل إطار بدلاً من الاعتماد على ملفات صور محفوظة؛ أداة المعايرة تلتقط ملفات مؤقتة وتحذفها بعد الاستخدام.
+- اجتياز 27 اختبار Windows واختبار TradingView حي للأطر الأربعة والجداول وSQLite.
+- إبقاء E8 وMIR8 والتنفيذ والتداول الحي معطلة.
+
+"""
+if "## 0.1.11-alpha" not in changelog_text:
+    changelog.write_text(entry + changelog_text, encoding="utf-8")
+
 print("Applied four auto-refreshing per-widget reading tables with stale-value hiding.")
