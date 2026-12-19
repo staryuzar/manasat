@@ -192,9 +192,9 @@ p, n = re.subn(r'"reference_sector_fractions"\s*:\s*\[0\.25,\s*0\.45,\s*0\.55,\s
 if n != 1: raise RuntimeError("Manifest sector-fraction anchor mismatch")
 p = p.replace('"stability_max_angle_spread_deg": 1.8,',
               '"stability_max_angle_spread_deg": 1.8,\n                "capture_attempts_per_frame": 2,\n                "capture_failure_reason_persisted": True,', 1)
-req = '        "config/gauge_calibration.json",\n        "docs/CALIBRATION_ACCEPTANCE_CHECKLIST_AR.md",\n        "Calibrate_Platforms.bat",\n        "requirements.txt",\n'
+req = '        "config/gauge_calibration.json",\n        "requirements.txt",\n'
 if p.count(req) != 1: raise RuntimeError("Packager required-file anchor mismatch")
-p = p.replace(req, '        "config/gauge_calibration.json",\n        "docs/CALIBRATION_ACCEPTANCE_CHECKLIST_AR.md",\n        "requirements.txt",\n', 1)
+p = p.replace(req, '        "config/gauge_calibration.json",\n        "docs/CALIBRATION_ACCEPTANCE_CHECKLIST_AR.md",\n        "Calibrate_Platforms.bat",\n        "requirements.txt",\n', 1)
 guard = '''    config_text = (SOURCE / "config" / "platforms.toml").read_text(encoding="utf-8")
     if f'version = "{VERSION}"' not in config_text:
         raise SystemExit("Source config version does not match the release version; refusing to package.")
