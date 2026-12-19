@@ -60,16 +60,48 @@ def fit_ci_calibration(image_bytes: bytes) -> tuple[dict[str, Any], dict[str, fl
     yy, xx = np.where((red | blue) & (np.indices((h, w))[0] > h*.20) & (np.indices((h, w))[0] < h*.63))
     if len(xx) < 500:
         raise RuntimeError(f"Too few arc pixels: {len(xx)}")
+    # This is an ephemeral CI-only calibration helper, not production logic.
+    # Trim colored text/needle pixels that are not part of the circular scale arc.
     x, y = xx.astype(float), yy.astype(float)
-    co = np.linalg.lstsq(np.column_stack((x, y, np.ones_like(x))), -(x*x+y*y), rcond=None)[0]
-    cx, cy = -co[0]/2, -co[1]/2
-    r2 = (co[0]**2+co[1]**2)/4-co[2]
+    inliers = np.ones(len(x), dtype=bool)
+    for _ in range(5):
+        fit_x, fit_y = x[inliers], y[inliers]
+        co = np.linalg.lstsq(
+            np.column_stack((fit_x, fit_y, np.ones_like(fit_x))),
+            -(fit_x*fit_x + fit_y*fit_y),
+            rcond=None,
+        )[0]
+        cx, cy = -co[0] / 2, -co[1] / 2
+        r2 = (co[0]**2 + co[1]**2) / 4 - co[2]
+        if r2 <= 0:
+            raise RuntimeError("Invalid scale-arc fit")
+        radius = float(np.sqrt(r2))
+        radial_error = np.abs(np.hypot(x-cx, y-cy) - radius)
+        median_error = float(np.median(radial_error[inliers]))
+        refined = radial_error <= median_error + 3.5
+        if int(refined.sum()) < 500:
+            raise RuntimeError(f"Too few inlier arc pixels after robust fit: {int(refined.sum())}")
+        if np.array_equal(refined, inliers):
+            break
+        inliers = refined
+
+    fit_x, fit_y = x[inliers], y[inliers]
+    co = np.linalg.lstsq(
+        np.column_stack((fit_x, fit_y, np.ones_like(fit_x))),
+        -(fit_x*fit_x + fit_y*fit_y),
+        rcond=None,
+    )[0]
+    cx, cy = -co[0] / 2, -co[1] / 2
+    r2 = (co[0]**2 + co[1]**2) / 4 - co[2]
     if r2 <= 0:
-        raise RuntimeError("Invalid scale-arc fit")
+        raise RuntimeError("Invalid refined scale-arc fit")
     radius = float(np.sqrt(r2))
-    residual = float(np.std(np.hypot(x-cx, y-cy)-radius))
+    residual = float(np.std(np.hypot(fit_x-cx, fit_y-cy) - radius))
     if not (.35*w <= cx <= .65*w and .40*h <= cy <= .72*h and residual <= 4.5):
-        raise RuntimeError(f"Implausible per-frame dial fit: center=({cx:.1f},{cy:.1f}), residual={residual:.2f}")
+        raise RuntimeError(
+            f"Implausible per-frame dial fit: center=({cx:.1f},{cy:.1f}), "
+            f"residual={residual:.2f}, inliers={len(fit_x)}"
+        )
     cal = calibration_from_points(w, h, (cx, cy), (cx-radius, cy), (cx+radius, cy))
     cal["calibration_method"] = "CI_TEST_ONLY_ARC_FIT_NOT_PRODUCTION_CALIBRATION"
     return cal, {"center_x":round(cx,2), "center_y":round(cy,2), "arc_radius":round(radius,2), "residual_std_px":round(residual,3)}
