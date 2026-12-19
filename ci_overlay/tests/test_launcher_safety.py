@@ -14,14 +14,16 @@ class LauncherSafetyTests(unittest.TestCase):
         self.assertIn("Get-NetTCPConnection -LocalPort $UiPort", self.source)
         self.assertIn("لم يتم إيقاف أي عملية خارجية", self.source)
 
-    def test_runtime_heartbeat_must_be_current(self):
+    def test_runtime_heartbeat_must_be_new_and_current(self):
         self.assertIn("runtime_heartbeat.json", self.source)
         self.assertIn("$RuntimeReady", self.source)
+        self.assertIn("$HeartbeatCycleId -ne $PreviousRuntimeCycleId", self.source)
         self.assertIn("$HeartbeatAge -le 5", self.source)
 
-    def test_reader_status_must_be_current(self):
+    def test_reader_status_must_be_new_and_current(self):
         self.assertIn("visual_reader_status.json", self.source)
         self.assertIn("$ReaderReady", self.source)
+        self.assertIn("$ReaderUpdatedAt -ne $PreviousReaderUpdatedAt", self.source)
         self.assertIn("$ReaderAge -le 5", self.source)
 
     def test_startup_rollback_is_scoped_to_created_pid_and_owner_marker(self):
