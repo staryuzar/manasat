@@ -197,7 +197,7 @@ def main() -> int:
         for key in keys:
             item, row = accepted[key], db.latest_reading(key)
             stored = json.loads(row.get("payload_json", "{}"))
-            if stored.get("reading_kind")!="VISUAL_ESTIMATE_NOT_OFFICIAL_TRADINGVIEW_VALUE": raise AssertionError(f"{key} DB semantics not marked visual-only")
+            if stored.get("reading_kind")!="CALIBRATED_VISUAL_NEEDLE_POSITION": raise AssertionError(f"{key} DB semantics not marked visual-only")
             category=needle_arc_category(live_images[key],float(item["angle_deg"]),geometries[key]); value=float(item["value"])
             if category=="SELL" and value>=0: raise AssertionError(f"{key}: red arc conflicts with {value}")
             if category=="BUY" and value<=0: raise AssertionError(f"{key}: blue arc conflicts with {value}")
@@ -242,7 +242,7 @@ def main() -> int:
                 db_age = timestamp_age_seconds(current.get("source_timestamp") or current.get("processed_at"))
                 valid_db_value = (
                     current.get("provider") == "PlatformsVisualNeedleReader"
-                    and payload.get("reading_kind") == "VISUAL_ESTIMATE_NOT_OFFICIAL_TRADINGVIEW_VALUE"
+                    and payload.get("reading_kind") == "CALIBRATED_VISUAL_NEEDLE_POSITION"
                     and db_age is not None and db_age <= max_age
                 )
                 if not valid_db_value:
