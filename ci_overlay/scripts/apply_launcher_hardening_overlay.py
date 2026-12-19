@@ -125,5 +125,125 @@ Write-Host "تم بدء برنامج المنصات والتحقق من جاهز
     "verify browser and visual reader startup",
 )
 
+
+# Preflight the UI port before creating any child process and wrap startup in a rollback transaction.
+replace_once(
+    "$Runtime = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.runtime') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\n",
+    r'''$UiPort = 8765
+$UiPortListeners = Get-NetTCPConnection -LocalPort $UiPort -State Listen -ErrorAction SilentlyContinue
+if ($UiPortListeners) {
+    foreach ($Listener in $UiPortListeners) {
+        $OwnerProcess = Get-CimInstance Win32_Process -Filter "ProcessId=$($Listener.OwningProcess)" -ErrorAction SilentlyContinue
+        $OwnerName = if ($OwnerProcess) { $OwnerProcess.Name } else { 'عملية غير معروفة' }
+        $OwnerIsPlatforms = $OwnerProcess -and $OwnerProcess.CommandLine -and $OwnerProcess.CommandLine.Contains($Root)
+        if ($OwnerIsPlatforms) {
+            throw "منفذ لوحة المنصات $UiPort مستخدم بالفعل بواسطة عملية تابعة لهذا البرنامج. استخدم Stop_Platforms.bat أولاً."
+        }
+        throw "منفذ لوحة المنصات $UiPort مستخدم بواسطة $OwnerName خارج مجلد البرنامج. لم يتم إيقاف أي عملية خارجية."
+    }
+}
+$StartedProcesses = @()
+try {
+$Runtime = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.runtime') -WorkingDirectory $Root -PassThru -WindowStyle Minimized
+''',
+    "UI port preflight and startup transaction",
+)
+
+replace_once(
+    "$Runtime = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.runtime') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\nSet-Content -Path $RuntimePidFile -Value $Runtime.Id -Encoding ascii\nStart-Sleep -Seconds 2\n",
+    r'''$Runtime = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.runtime') -WorkingDirectory $Root -PassThru -WindowStyle Minimized
+$StartedProcesses += [pscustomobject]@{ Id = [int]$Runtime.Id; Kind = 'Runtime' }
+Set-Content -Path $RuntimePidFile -Value $Runtime.Id -Encoding ascii
+Start-Sleep -Seconds 2
+if ($Runtime.HasExited) { throw "انتهت عملية Runtime أثناء بدء التشغيل (ExitCode=$($Runtime.ExitCode))." }
+$RuntimeHeartbeatFile = Join-Path $DataDir 'runtime_heartbeat.json'
+$RuntimeReady = $false
+for ($Attempt = 0; $Attempt -lt 20; $Attempt++) {
+    if ($Runtime.HasExited) { throw "توقفت عملية Runtime قبل إصدار نبضة التشغيل (ExitCode=$($Runtime.ExitCode))." }
+    if (Test-Path $RuntimeHeartbeatFile) {
+        try {
+            $RuntimeHeartbeat = Get-Content -LiteralPath $RuntimeHeartbeatFile -Raw | ConvertFrom-Json
+            $HeartbeatTime = [DateTimeOffset]::Parse([string]$RuntimeHeartbeat.heartbeat_at)
+            $HeartbeatAge = ([DateTimeOffset]::UtcNow - $HeartbeatTime.ToUniversalTime()).TotalSeconds
+            if ($HeartbeatAge -ge -2 -and $HeartbeatAge -le 5) { $RuntimeReady = $true; break }
+        } catch {}
+    }
+    Start-Sleep -Milliseconds 500
+}
+if (-not $RuntimeReady) { throw 'لم يصدر Runtime نبضة حديثة خلال 10 ثوانٍ.' }
+''',
+    "runtime heartbeat readiness",
+)
+
+replace_once(
+    "$Ui = Start-Process -FilePath $VenvPython -ArgumentList @('-m','streamlit','run','ui/dashboard.py','--server.address','127.0.0.1','--server.port','8765','--server.headless','true') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\nSet-Content -Path $UiPidFile -Value $Ui.Id -Encoding ascii\n",
+    "$Ui = Start-Process -FilePath $VenvPython -ArgumentList @('-m','streamlit','run','ui/dashboard.py','--server.address','127.0.0.1','--server.port','8765','--server.headless','true') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\n$StartedProcesses += [pscustomobject]@{ Id = [int]$Ui.Id; Kind = 'UI' }\nSet-Content -Path $UiPidFile -Value $Ui.Id -Encoding ascii\n",
+    "track UI child process",
+)
+replace_once(
+    "$Browser = Start-Process -FilePath $BrowserExe -ArgumentList $BrowserArgs -PassThru\nSet-Content -Path $BrowserPidFile -Value $Browser.Id -Encoding ascii\n",
+    "$Browser = Start-Process -FilePath $BrowserExe -ArgumentList $BrowserArgs -PassThru\n$StartedProcesses += [pscustomobject]@{ Id = [int]$Browser.Id; Kind = 'Browser' }\nSet-Content -Path $BrowserPidFile -Value $Browser.Id -Encoding ascii\n",
+    "track private browser process",
+)
+replace_once(
+    "$Reader = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.visual_reader') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\nSet-Content -Path $ReaderPidFile -Value $Reader.Id -Encoding ascii\n",
+    "$Reader = Start-Process -FilePath $VenvPython -ArgumentList @('-m','platforms.visual_reader') -WorkingDirectory $Root -PassThru -WindowStyle Minimized\n$StartedProcesses += [pscustomobject]@{ Id = [int]$Reader.Id; Kind = 'VisualReader' }\nSet-Content -Path $ReaderPidFile -Value $Reader.Id -Encoding ascii\n",
+    "track visual reader process",
+)
+replace_once(
+    "Start-Sleep -Seconds 2\nif ($Reader.HasExited) { throw \"قارئ الشوكة توقف أثناء بدء التشغيل (ExitCode=$($Reader.ExitCode)). راجع سجل القارئ.\" }\n",
+    r'''Start-Sleep -Seconds 2
+if ($Reader.HasExited) { throw "قارئ الشوكة توقف أثناء بدء التشغيل (ExitCode=$($Reader.ExitCode)). راجع سجل القارئ." }
+$ReaderStatusFile = Join-Path $DataDir 'visual_reader_status.json'
+$ReaderReady = $false
+for ($Attempt = 0; $Attempt -lt 20; $Attempt++) {
+    if ($Reader.HasExited) { throw "قارئ الشوكة توقف أثناء انتظار الحالة (ExitCode=$($Reader.ExitCode))." }
+    if (Test-Path $ReaderStatusFile) {
+        $ReaderAge = ([DateTime]::UtcNow - (Get-Item -LiteralPath $ReaderStatusFile).LastWriteTimeUtc).TotalSeconds
+        if ($ReaderAge -ge -2 -and $ReaderAge -le 5) { $ReaderReady = $true; break }
+    }
+    Start-Sleep -Milliseconds 500
+}
+if (-not $ReaderReady) { throw 'لم يحدّث قارئ الشوكة حالته خلال 10 ثوانٍ؛ راجع سجل القارئ.' }
+''',
+    "visual reader live status readiness",
+)
+replace_once(
+    "Write-Host 'E8 وMIR8 والتداول الحي ما زالت معطلة.'\n",
+    r'''Write-Host 'E8 وMIR8 والتداول الحي ما زالت معطلة.'
+} catch {
+    $StartupError = $_
+    for ($Index = $StartedProcesses.Count - 1; $Index -ge 0; $Index--) {
+        $Entry = $StartedProcesses[$Index]
+        $OwnedProcess = Get-CimInstance Win32_Process -Filter "ProcessId=$($Entry.Id)" -ErrorAction SilentlyContinue
+        if ($OwnedProcess -and $OwnedProcess.CommandLine) {
+            $Owned = if ($Entry.Kind -eq 'Browser') {
+                $OwnedProcess.CommandLine.Contains($BrowserProfile)
+            } else {
+                $OwnedProcess.CommandLine.Contains($Root)
+            }
+            if ($Owned) {
+                Stop-Process -Id $Entry.Id -Force -ErrorAction SilentlyContinue
+            }
+        }
+        $PidFile = switch ($Entry.Kind) {
+            'Runtime' { $RuntimePidFile }
+            'UI' { $UiPidFile }
+            'Browser' { $BrowserPidFile }
+            'VisualReader' { $ReaderPidFile }
+        }
+        if ($PidFile -and (Test-Path $PidFile)) {
+            $StoredPid = (Get-Content -LiteralPath $PidFile -Raw).Trim()
+            if ($StoredPid -eq [string]$Entry.Id) {
+                Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+    throw $StartupError
+}
+''',
+    "rollback startup transaction",
+)
+
 launcher_path.write_text(source, encoding="utf-8")
 print("Applied idempotent requirements installation, Python 3.11 gate, safe CDP ownership handling and real UI/reader startup health checks.")
