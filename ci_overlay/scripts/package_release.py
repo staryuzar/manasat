@@ -197,8 +197,10 @@ def main() -> None:
                 "reading_history": "append only on material value, rating, validation or freshness changes and before signal references",
             },
             "visual_rating": {
-                "method": "five ordered color sectors clustered from the rendered TradingView gauge arc in memory",
-                "numeric_thresholds_hardcoded": False,
+                "method": "needle fraction mapped to five sectors measured from the user-provided five-zone Platforms gauge artwork, with a live TradingView sell/neutral/buy color-direction guard",
+                "reference_sector_fractions": [0.2025, 0.3975, 0.6225, 0.8025],
+                "reference_sector_source": "five-category dial illustration in the Platforms reference document",
+                "provider_numeric_rating_required": False,
                 "ambiguous_sector": "rating_withheld",
                 "rating_requires_three_sample_consensus": True,
             },
