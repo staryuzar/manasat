@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+
+
+ROOT = Path.cwd()
+SOURCE = ROOT / "_ci_source"
+DIST = ROOT / "dist"
+VERSION = "0.1.11-alpha"
+ARCHIVE_NAME = f"PlatformsApp_{VERSION}.zip"
+
+EXCLUDED_DIRS = {
+    ".git", ".github", ".venv", "venv", "__pycache__", ".pytest_cache",
+    ".mypy_cache", ".ruff_cache", "tests", "test", "ci_overlay",
+    "source_bundle", "node_modules", "dist", "build",
+}
+EXCLUDED_ROOTS = {"data", "logs", "artifacts", "reports"}
+EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log", ".sqlite", ".sqlite3", ".db"}
+EXCLUDED_NAMES = {
+    ".env", ".env.local", ".env.production", "stop_visual_reader.request",
+    "visual_reader_status.json", "platforms.sqlite3", "platforms.sqlite3-wal",
+    "platforms.sqlite3-shm",
+}
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def should_include(path: Path, relative: Path) -> bool:
+    if any(part in EXCLUDED_DIRS for part in relative.parts):
+        return False
+    if relative.parts and relative.parts[0] in EXCLUDED_ROOTS:
+        return False
+    if path.name in EXCLUDED_NAMES or path.suffix.lower() in EXCLUDED_SUFFIXES:
+        return False
+    if path.name.endswith(("-wal", "-shm")):
+        return False
+    if path.name.startswith(".env"):
+        return False
+    return path.is_file()
+
+
+def main() -> None:
+    if not SOURCE.is_dir():
+        raise SystemExit(f"Missing assembled source directory: {SOURCE}")
+
+    required = [
+        "Start_Platforms.bat",
+        "Start_Platforms.ps1",
+        "Stop_Platforms.ps1",
+        "platforms/visual_reader.py",
+        "platforms/visual_calibrator.py",
+        "ui/dashboard.py",
+        "config/platforms.toml",
+        "config/gauge_calibration.json",
+        "requirements.txt",
+    ]
+    missing = [name for name in required if not (SOURCE / name).is_file()]
+    if missing:
+        raise SystemExit(f"Required release files are missing: {missing}")
+
+    DIST.mkdir(parents=True, exist_ok=True)
+    archive_path = DIST / ARCHIVE_NAME
+    checksum_path = DIST / f"{ARCHIVE_NAME}.sha256"
+    manifest_path = DIST / f"{ARCHIVE_NAME}.manifest.json"
+
+    build_info = {
+        "application": "PlatformsApp",
+        "version": VERSION,
+        "built_at_utc": datetime.now(timezone.utc).isoformat(),
+        "source_commit": os.environ.get("GITHUB_SHA", "unknown"),
+        "workflow_run_id": os.environ.get("GITHUB_RUN_ID", "unknown"),
+        "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT", "unknown"),
+        "platform": "Windows x64 compatible",
+        "capture_mode": "in-memory transient screenshots; no runtime PNG archive",
+        "live_trading": "disabled",
+        "production_calibration": "manual per timeframe; CI calibration not bundled",
+    }
+
+    included: list[str] = []
+    excluded_runtime_count = 0
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=8) as archive:
+        for file_path in sorted(SOURCE.rglob("*")):
+            relative = file_path.relative_to(SOURCE)
+            if file_path.is_dir():
+                continue
+            if should_include(file_path, relative):
+                archive.write(file_path, PurePosixPath(relative.as_posix()).as_posix())
+                included.append(relative.as_posix())
+            elif relative.parts and relative.parts[0] in EXCLUDED_ROOTS:
+                excluded_runtime_count += 1
+
+        archive.writestr("VERSION", VERSION + "\n")
+        archive.writestr("BUILD_INFO.json", json.dumps(build_info, ensure_ascii=False, indent=2) + "\n")
+        archive.writestr("data/.keep", "")
+        archive.writestr("logs/.keep", "")
+
+    with zipfile.ZipFile(archive_path, "r") as archive:
+        bad_member = archive.testzip()
+        if bad_member:
+            raise SystemExit(f"ZIP CRC validation failed at {bad_member}")
+        names = set(archive.namelist())
+        for required_name in required:
+            if required_name not in names:
+                raise SystemExit(f"Required file was not packaged: {required_name}")
+        unsafe = [
+            name for name in names
+            if name.lower().endswith((".sqlite", ".sqlite3", ".db", ".png", ".jpg", ".jpeg"))
+            or "__pycache__" in name or ".pytest_cache" in name
+        ]
+        if unsafe:
+            raise SystemExit(f"Runtime/test artifacts leaked into release package: {unsafe[:20]}")
+
+    digest = sha256(archive_path)
+    checksum_path.write_text(f"{digest}  {ARCHIVE_NAME}\n", encoding="utf-8")
+    manifest = {
+        **build_info,
+        "archive": ARCHIVE_NAME,
+        "sha256": digest,
+        "archive_size_bytes": archive_path.stat().st_size,
+        "included_source_file_count": len(included),
+        "excluded_runtime_files": excluded_runtime_count,
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    print(json.dumps({
+        "status": "PACKAGED_AND_VERIFIED",
+        "archive": str(archive_path),
+        "size_bytes": archive_path.stat().st_size,
+        "sha256": digest,
+        "source_file_count": len(included),
+        "required_files_verified": len(required),
+        "sqlite_files_included": False,
+        "runtime_images_included": False,
+        "production_calibration_from_ci_included": False,
+    }, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
