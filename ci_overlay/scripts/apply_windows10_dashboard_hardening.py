@@ -322,6 +322,44 @@ def patch_runtime() -> None:
     path.write_text(source, encoding="utf-8")
 
 
+def patch_windows_atomic_status_write() -> None:
+    """Retry transient Windows file-sharing denials when publishing reader status."""
+    path = SRC / "platforms" / "visual_reader.py"
+    source = path.read_text(encoding="utf-8")
+    old = '''def atomic_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(path.suffix + ".tmp")
+    temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(path)
+'''
+    new = '''def atomic_json(path: Path, payload: dict[str, Any]) -> None:
+    """Publish status atomically and tolerate transient Windows sharing violations."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    try:
+        temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Windows may briefly deny replacement while Streamlit has the status file
+        # open for a read. Retrying preserves atomic publication without exposing
+        # partially-written JSON or weakening the reader's fail-closed policy.
+        for attempt in range(7):
+            try:
+                os.replace(temp, path)
+                return
+            except PermissionError:
+                if attempt >= 6:
+                    raise
+                time.sleep(min(0.025 * (2 ** attempt), 0.4))
+    finally:
+        try:
+            temp.unlink(missing_ok=True)
+        except OSError:
+            pass
+'''
+    if source.count(old) != 1:
+        raise RuntimeError(f"visual_reader.atomic_json anchor mismatch: {source.count(old)}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+
 def patch_chrome_install_detection() -> None:
     """Recognize both machine-wide and per-user Google Chrome installations."""
     path = SRC / "Start_Platforms.ps1"
@@ -426,6 +464,7 @@ def main() -> None:
         raise SystemExit(f"Missing assembled application source: {SRC}")
     patch_dashboard()
     patch_runtime()
+    patch_windows_atomic_status_write()
     patch_chrome_install_detection()
     patch_windows_powershell_encoding()
     patch_version_and_requirements()
