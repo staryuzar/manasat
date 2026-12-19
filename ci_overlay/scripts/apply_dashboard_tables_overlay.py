@@ -69,7 +69,7 @@ replacement = '''ready_calibrations = sum(calibration_is_ready(calibration.get(k
     st.table([{\n        "الإطار": frame_key,\n        "رقم الشوكة": value_text,\n        "الموضع": position_text,\n        "الثقة": confidence,\n        "عمر آخر التقاط": age_text,\n        "حالة القراءة": status_text,\n    }])\n    st.caption(f"آخر معرّف قراءة مسجل في SQLite: {reading_id}")\n    st.caption("تُحلّل صورة الملخص في الذاكرة فقط ثم تُحرّر؛ لا يُحتفظ بملفات PNG على القرص.")\n    if not stable:\n        st.caption("يُحجب الرقم حتى تتوافر معايرة صحيحة ومصدر مؤكد وثلاث عينات مستقرة وصورة حديثة.")\n\n\n# The compact health strip is visible regardless of the selected tab.\n'''
 replace_once(anchor, replacement, "live reading table fragment")
 
-old = '''                state = visual_frames.get(key, {})\n                if state.get("status") == "VISUAL_ESTIMATE" and state.get("value") is not None:\n                    st.metric("موضع الشوكة المقدر من الصورة", f"{float(state['value']):+.4f}")\n                    st.caption(\n                        f"ثقة الكشف {state.get('confidence', '—')} · "\n                        f"وقت الصورة {timestamp_age(state.get('source_timestamp'))} · تقدير بصري فقط"\n                    )\n                else:\n                    st.info(f"قراءة الشوكة لهذا الإطار: {state.get('status', 'لم يبدأ الالتقاط')} — لا توجد قيمة معتمدة.")\n'''
+old = '''                state = visual_frames.get(key, {})\n                if state.get("status") == "VISUAL_ESTIMATE" and state.get("value") is not None:\n                    st.metric("موضع الشوكة المقدر من الصورة", f"{float(state['value']):+.4f}")\n                    st.caption(\n                        f"ثقة الكشف {state.get('confidence', '—')} · "\n                        f"وقت الصورة {timestamp_age(state.get('source_timestamp'))} · موضع الشوكة المعاير"\n                    )\n                else:\n                    st.info(f"قراءة الشوكة لهذا الإطار: {state.get('status', 'لم يبدأ الالتقاط')} — لا توجد قيمة معتمدة.")\n'''
 new = '''                render_frame_reading_table(key, frame["label_ar"])\n                st.caption("الرقم المعروض هو موضع الشوكة المستخرج بصريًا بعد معايرة الإطار.")\n'''
 replace_once(old, new, "widget estimate display")
 
@@ -115,7 +115,7 @@ update_doc("docs/KNOWN_LIMITATIONS_AR.md", [
     ("# القيود الفنية المعروفة — برنامج المنصات 0.1.8-alpha", "# القيود الفنية المعروفة — برنامج المنصات 0.1.12-alpha"),
     ("الكاشف الآن يتحقق من نطاق TradingView ومن صلاحية صورة PNG، ويزيل الصور القديمة عند فشل دورة الالتقاط؛ كما يدمج حافتي الإبرة ويعيد ملاءمة اتجاه البكسلات.", "الكاشف الآن يتحقق من نطاق TradingView ومن اكتمال رسم القوس الملون، ويحلل بايتات PNG في الذاكرة ثم يحررها فوراً دون إنشاء ملفات صور تشغيلية؛ كما يدمج حافتي الإبرة ويعيد ملاءمة اتجاه البكسلات."),
     ("أُضيف اختبار تكاملي يشغّل Chromium حقيقياً، ويتصل به عبر CDP، ثم يحدد أربعة إطارات HTML اصطناعية بعناوين مطابقة لما تستخدمه لوحة البرنامج، ويلتقط صورة PNG مستقلة لكل إطار. اجتاز الاختبار الاصطناعي محلياً، وهو يثبت مسار CDP فقط. أضيف اختبار Windows حيّ يحاول تحميل Widgets الحقيقية والتحقق من نطاق TradingView والتقاط PNG؛ تبقى نتيجته رهناً بتشغيل GitHub Actions وشبكة العامل. حتى نجاحه لا يثبت وحده دقة معايرة الشوكة، ولا يثبت التوافق على جهاز Windows الفعلي.", "نجح اختبار Windows الحي في التحقق من Widgets الأربعة الحقيقية ومن وصول قراءات مستقرة إلى SQLite والجداول، كما تحقق من عدم بقاء ملفات PNG على القرص. لا يثبت هذا وحده دقة المعايرة الإنتاجية، ولا يثبت التوافق على جهاز Windows الفعلي."),
-    ("`Calibrate_Platforms.bat` و`platforms.visual_calibrator` يقدمان آلية مساعدة لتسجيل هندسة كل عداد من صورة ملتقطة.", "`Calibrate_Platforms.bat` و`platforms.visual_calibrator` يلتقطان صوراً مؤقتة عند طلب المعايرة فقط، وتبقى صور المعايرة في الذاكرة فقط ثم تُحرر بعد حفظ النقاط أو تخطي الإطار."),
+    ("`Calibrate_Platforms.bat` و`platforms.visual_calibrator` يقدمان آلية مساعدة لتسجيل هندسة كل عداد من صورة ملتقطة.", "`Calibrate_Platforms.bat` و`platforms.visual_calibrator` يفكان بايتات لقطات المعايرة في الذاكرة مباشرة، ولا ينشئان ملفات صور على القرص."),
 ])
 
 
@@ -161,7 +161,7 @@ entry = """## 0.1.12-alpha — التقاط ومعايرة بلا ملفات ص�
 - إبقاء E8 وMIR8 والتنفيذ والتداول الحي معطلة.
 
 """
-if "## 0.1.11-alpha" not in changelog_text:
+if "## 0.1.12-alpha" not in changelog_text:
     changelog.write_text(entry + changelog_text, encoding="utf-8")
 
 print("Applied four auto-refreshing per-widget reading tables with stale-value hiding.")
