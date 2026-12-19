@@ -332,7 +332,7 @@ def patch_chrome_install_detection() -> None:
         source = replace_once(
             source,
             marker,
-            marker + "\\n    " + candidate,
+            marker + "\n    " + candidate,
             "per-user Google Chrome installation path",
         )
     path.write_text(source, encoding="utf-8")
