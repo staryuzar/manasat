@@ -388,6 +388,20 @@ def patch_version_and_requirements() -> None:
     )
     changelog.write_text(entry + changelog_text, encoding="utf-8")
 
+    verification_path = SRC / "docs" / "BUILD_VERIFICATION.txt"
+    verification_lines = verification_path.read_text(encoding="utf-8").splitlines()
+    if not verification_lines:
+        raise RuntimeError("BUILD_VERIFICATION.txt is empty.")
+    verification_lines[0] = re.sub(
+        r"^(PlatformsApp\\s+)0\\.\\d+\\.\\d+-alpha",
+        r"\\g<1>0.1.16-alpha",
+        verification_lines[0],
+        count=1,
+    )
+    if not verification_lines[0].startswith("PlatformsApp 0.1.16-alpha"):
+        raise RuntimeError("BUILD_VERIFICATION heading does not match 0.1.16-alpha.")
+    verification_path.write_text("\\n".join(verification_lines) + "\\n", encoding="utf-8")
+
     packager = ROOT / "ci_overlay" / "scripts" / "package_release.py"
     packager_text = packager.read_text(encoding="utf-8")
     packager_text = replace_once(
