@@ -81,6 +81,16 @@ class EphemeralCaptureTests(unittest.TestCase):
         self.assertNotIn("Image.save(", source)
         self.assertIn("decode_calibration_image(image_bytes)", source)
 
+    def test_reader_capture_never_persists_screenshot_images(self):
+        from pathlib import Path
+        reader_source = Path(__file__).parents[1] / "platforms" / "visual_reader.py"
+        source = reader_source.read_text(encoding="utf-8")
+        self.assertNotIn(".write_bytes(", source)
+        self.assertNotIn("cv2.imwrite(", source)
+        self.assertNotIn("Image.save(", source)
+        self.assertNotIn("screenshot(path=", source)
+        self.assertIn('.screenshot(timeout=5000)', source)
+
 
 if __name__ == "__main__":
     unittest.main()
