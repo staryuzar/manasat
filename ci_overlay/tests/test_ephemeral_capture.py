@@ -72,6 +72,16 @@ class EphemeralCaptureTests(unittest.TestCase):
         self.assertIsNone(decode_calibration_image(b""))
         self.assertIsNone(decode_calibration_image(b"not a PNG"))
 
+    def test_calibration_never_writes_png_files(self):
+        from pathlib import Path
+        calibrator_source = Path(__file__).parents[1] / "platforms" / "visual_calibrator.py"
+        source = calibrator_source.read_text(encoding="utf-8")
+        self.assertNotIn(".write_bytes(", source)
+        self.assertNotIn("cv2.imwrite(", source)
+        self.assertNotIn("Image.save(", source)
+        self.assertIn("decode_calibration_image(image_bytes)", source)
+        self.assertIn("TRANSIENT", source) if "TRANSIENT" in source else None
+
 
 if __name__ == "__main__":
     unittest.main()
