@@ -437,7 +437,6 @@ class E8DecisionEngine:
     def process(
         self,
         reading: dict[str, Any] | None,
-        five_minute_reading: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if not reading:
             return {"status": "WAIT", "reason": "No current reading has been published for this timeframe."}
@@ -455,19 +454,6 @@ class E8DecisionEngine:
         if rating not in STRONG_RATINGS:
             self._set_region_state(timeframe, False, reading.get("reading_id"), None)
             return {"status": "NO_SIGNAL", "reason": "The needle is in a non-strong color sector."}
-
-        if timeframe == "1m":
-            confirmed, confirm_reason = self._reading_is_valid(five_minute_reading)
-            if not confirmed:
-                return {"status": "WAIT", "reason": f"Only the 1m signal is held: 5m confirmation is unavailable ({confirm_reason})."}
-            five_rating = five_minute_reading.get("rating")
-            matching = (
-                rating == "STRONG_BUY" and five_rating in {"BUY", "STRONG_BUY"}
-            ) or (
-                rating == "STRONG_SELL" and five_rating in {"SELL", "STRONG_SELL"}
-            )
-            if not matching:
-                return {"status": "WAIT", "reason": "The 5m direction does not confirm the 1m direction."}
 
         reading_id = reading.get("reading_id")
         if not reading_id:
@@ -592,7 +578,7 @@ def run() -> None:
             cycle_id = f"cycle_{uuid.uuid4().hex}"
             current = {timeframe: db.latest_reading(timeframe) for timeframe in frame_keys}
             e8_results = {
-                timeframe: e8.process(current.get(timeframe), five_minute_reading=current.get("5m"))
+                timeframe: e8.process(current.get(timeframe))
                 for timeframe in frame_keys
             }
             valid_visual_frames = [
@@ -915,7 +901,7 @@ readme = readme.replace(
 )
 readme = readme.replace(
     "- نواة أولية لمحرك E8 تحافظ على استقلال الأطر وشرط توافق 1m مع 5m ومنع تكرار الإشارة داخل المنطقة القوية.",
-    "- محرك E8 يستهلك سجل القراءة المرئية نفسه الذي تعرضه الجداول، ويتحقق من الحداثة والثبات والتصنيف، مع شرط توافق 1m مع 5m ومنع تكرار الإشارة."
+    "- محرك E8 يستهلك سجل القراءة المرئية نفسه الذي تعرضه الجداول، ويراقب كل إطار بصورة مستقلة دون اشتراط موافقة إطار آخر، مع التحقق من الحداثة والثبات ومنع تكرار الإشارة."
 )
 readme = readme.replace(
     "قارئ الشوكة البصري مضاف إلى المصدر، لكنه يحتاج أولاً إلى تشغيل متصفح البرنامج ومعايرة هندسة الشوكة لكل إطار من لقطات الواجهة الفعلية. الرقم الناتج بعد المعايرة سيكون تقديراً لموضع الشوكة من الصورة، وليس قيمة داخلية أصلية تصدرها TradingView. لا يُنشر رقم عند غياب المعايرة أو ضعف الثقة، ولا تستخدم هذه التقديرات للتداول. راجع docs/VISUAL_NEEDLE_READER_AR.md وdocs/KNOWN_LIMITATIONS_AR.md.",
