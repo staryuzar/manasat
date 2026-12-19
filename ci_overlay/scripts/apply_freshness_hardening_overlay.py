@@ -1,125 +1,65 @@
 from __future__ import annotations
 
 import math
-import re
 from pathlib import Path
 
 ROOT = Path.cwd()
 SRC = ROOT / "_ci_source"
 
-freshness_source = '''from __future__ import annotations
+# Shared freshness and visual-rating validation helpers.
+freshness_path = SRC / "platforms" / "freshness.py"
+freshness = freshness_path.read_text(encoding="utf-8")
+if "def validate_visual_rating_consistency(" not in freshness:
+    freshness += '''
 
-from datetime import datetime, timezone
-from typing import Any
-
-
-def source_timestamp_age_seconds(value: Any, *, now: datetime | None = None) -> float | None:
-    """Return source age in seconds; invalid or timezone-naive timestamps fail closed."""
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        stamp = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        return None
-    if stamp.tzinfo is None:
-        return None
-    current = now or datetime.now(timezone.utc)
-    if current.tzinfo is None:
-        raise ValueError("now must be timezone-aware")
-    return (current.astimezone(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds()
-
-
-def source_timestamp_is_fresh(
-    value: Any,
-    max_age_seconds: float,
+def validate_visual_rating_consistency(
+    value: float,
+    rating: str | None,
+    payload: dict[str, Any],
     *,
-    now: datetime | None = None,
-    future_tolerance_seconds: float = 2.0,
-) -> tuple[bool, float | None, str]:
-    """Check the source clock independently of a persisted FRESH flag."""
+    boundary_guard_fraction: float = 0.0125,
+    value_tolerance: float = 0.03,
+) -> tuple[bool, str]:
+    """Verify that the normalized needle position, sector and rating agree."""
+    import math
+
     try:
-        limit = float(max_age_seconds)
-        tolerance = float(future_tolerance_seconds)
-    except (TypeError, ValueError):
-        return False, None, "Invalid freshness configuration."
-    if limit <= 0 or tolerance < 0:
-        return False, None, "Invalid freshness configuration."
-    age = source_timestamp_age_seconds(value, now=now)
-    if age is None:
-        return False, None, "Source timestamp is missing, invalid, or lacks a timezone."
-    if age < -tolerance:
-        return False, age, "Source timestamp is in the future beyond clock-skew tolerance."
-    if age > limit:
-        return False, age, f"Source reading is stale ({age:.1f}s > {limit:.1f}s)."
-    return True, max(0.0, age), "Source reading is fresh."
+        fraction = float(payload["rating_sector_fraction"])
+        boundaries = [float(item) for item in payload["rating_boundary_fractions"]]
+        numeric_value = float(value)
+    except (KeyError, TypeError, ValueError):
+        return False, "Visual sector position or boundaries are missing or invalid."
+    expected_boundaries = [0.25, 0.45, 0.55, 0.75]
+    if (
+        not math.isfinite(fraction) or not 0.0 <= fraction <= 1.0
+        or not math.isfinite(numeric_value)
+        or len(boundaries) != 4
+        or any(not math.isfinite(actual) or abs(actual - expected) > 1e-6
+               for actual, expected in zip(boundaries, expected_boundaries))
+    ):
+        return False, "Visual sector geometry is invalid or differs from the approved five-sector dial."
+    if min(abs(fraction - boundary) for boundary in boundaries) <= boundary_guard_fraction:
+        return False, "Needle is inside the ambiguous rating-boundary guard."
+    expected_index = sum(fraction >= boundary for boundary in boundaries)
+    expected_rating = ("STRONG_SELL", "SELL", "NEUTRAL", "BUY", "STRONG_BUY")[expected_index]
+    if rating != expected_rating:
+        return False, "Stored rating conflicts with the calibrated visual sector."
+    if abs(numeric_value - (-1.0 + 2.0 * fraction)) > value_tolerance:
+        return False, "Numeric value conflicts with the calibrated visual sector position."
+    return True, "Visual rating and numeric value are consistent."
 '''
-(SRC / "platforms" / "freshness.py").write_text(freshness_source, encoding="utf-8")
+    freshness_path.write_text(freshness, encoding="utf-8")
 
-def replace_once(text: str, old: str, new: str, label: str) -> str:
-    count = text.count(old)
-    if count != 1:
-        raise RuntimeError(f"Expected one {label} anchor, found {count}")
-    return text.replace(old, new, 1)
-
-# E8 source-age and rating/value consistency checks.
+# E8 and the dashboard call the same visual-sector contract.
 e8_path = SRC / "platforms" / "e8.py"
 e8 = e8_path.read_text(encoding="utf-8")
-e8 = replace_once(e8, "from platforms.db import PlatformsDB\n",
-                  "from platforms.db import PlatformsDB\nfrom platforms.freshness import source_timestamp_is_fresh\n",
-                  "E8 freshness import")
-e8 = replace_once(
-    e8,
-    "    def __init__(self, db: PlatformsDB, enabled: bool = False):\n        self.db = db\n        self.enabled = enabled\n",
-    "    def __init__(self, db: PlatformsDB, enabled: bool = False, max_reading_age_seconds: float = 12.0):\n        self.db = db\n        self.enabled = enabled\n        self.max_reading_age_seconds = float(max_reading_age_seconds)\n",
-    "E8 max age",
-)
-e8 = replace_once(
-    e8,
-    "    def _reading_is_valid(reading: dict[str, Any] | None) -> tuple[bool, str]:\n",
-    "    def _reading_is_valid(reading: dict[str, Any] | None, max_reading_age_seconds: float = 12.0) -> tuple[bool, str]:\n",
-    "E8 validation signature",
-)
-e8 = replace_once(
-    e8,
-    '''        if reading.get("freshness_status") != "FRESH":
-            return False, "Reading is stale or freshness is unknown."
-''',
-    '''        if reading.get("freshness_status") != "FRESH":
-            return False, "Reading is stale or freshness is unknown."
-        source_fresh, _source_age, source_reason = source_timestamp_is_fresh(
-            reading.get("source_timestamp"), max_reading_age_seconds
-        )
-        if not source_fresh:
-            return False, source_reason
-''',
-    "E8 source clock check",
-)
-e8 = replace_once(
-    e8,
-    '''        try:
-            value = float(reading["value"])
-        except (TypeError, ValueError):
-            return False, "Needle value is not numeric."
-        if not -1.0 <= value <= 1.0:
-''',
-    '''        try:
-            value = float(reading["value"])
-        except (TypeError, ValueError):
-            return False, "Needle value is not numeric."
-        if not math.isfinite(value):
-            return False, "Needle value is not finite."
-        if not -1.0 <= value <= 1.0:
-''',
-    "E8 finite value",
-)
-e8 = replace_once(
-    e8,
-    '''            if payload.get("rating_status") != "STABLE":
-                return False, "The five-sector color classification is unavailable or unstable."
-''',
-    '''            if payload.get("rating_status") != "STABLE":
-                return False, "The five-sector color classification is unavailable or unstable."
-            try:
+if "validate_visual_rating_consistency" not in e8:
+    e8 = e8.replace(
+        "from platforms.freshness import source_timestamp_is_fresh\n",
+        "from platforms.freshness import source_timestamp_is_fresh, validate_visual_rating_consistency\n",
+        1,
+    )
+old = '''            try:
                 fraction = float(payload["rating_sector_fraction"])
                 boundaries = [float(item) for item in payload["rating_boundary_fractions"]]
             except (KeyError, TypeError, ValueError):
@@ -140,27 +80,383 @@ e8 = replace_once(
                 return False, "The stored rating conflicts with the needle's calibrated sector."
             if abs(value - (-1.0 + 2.0 * fraction)) > 0.03:
                 return False, "The numeric needle value conflicts with the calibrated sector position."
-''',
-    "E8 rating/value cross-check",
-)
-e8 = replace_once(
-    e8,
-    "        valid, reason = self._reading_is_valid(reading)\n",
-    "        valid, reason = self._reading_is_valid(reading, self.max_reading_age_seconds)\n",
-    "E8 configured age",
-)
-e8 = replace_once(
-    e8,
-    '''        if not valid:
-            return {"status": "WAIT", "reason": reason}
-''',
-    '''        if not valid:
-            # Preserve a strong-zone latch over an unknown/stale gap. Re-arm only
-            # after a fresh non-strong reading, avoiding duplicate re-entry signals.
-            return {"status": "WAIT", "reason": reason}
-''',
-    "E8 safe rearm behavior",
-)
+'''
+new = '''            sector_ok, sector_reason = validate_visual_rating_consistency(
+                value, reading.get("rating"), payload
+            )
+            if not sector_ok:
+                return False, sector_reason
+'''
+if e8.count(old) != 1:
+    raise RuntimeError(f"Expected one E8 sector consistency block, found {e8.count(old)}")
+e8 = e8.replace(old, new, 1)
 e8_path.write_text(e8, encoding="utf-8")
 
-print("Applied source-time validation and five-sector/value consistency to E8.")
+# Runtime computes freshness from the source timestamp on every cycle.
+runtime_path = SRC / "platforms" / "runtime.py"
+runtime = runtime_path.read_text(encoding="utf-8")
+if "source_timestamp_is_fresh" not in runtime:
+    runtime = runtime.replace(
+        "from platforms.e8 import E8DecisionEngine\n",
+        "from platforms.e8 import E8DecisionEngine\nfrom platforms.freshness import source_timestamp_is_fresh\n",
+        1,
+    )
+runtime = runtime.replace(
+    "    e8 = E8DecisionEngine(db, enabled=bool(cfg.get(\"e8\", {}).get(\"enabled\", False)))\n",
+    "    max_reading_age = float(cfg.get(\"visual_reader\", {}).get(\"max_capture_age_seconds\", 12.0))\n"
+    "    e8 = E8DecisionEngine(db, enabled=bool(cfg.get(\"e8\", {}).get(\"enabled\", False)), "
+    "max_reading_age_seconds=max_reading_age)\n",
+    1,
+)
+old_valid = '''            valid_visual_frames = [
+                timeframe for timeframe, reading in current.items()
+                if reading
+                and reading.get("provider") == "PlatformsVisualNeedleReader"
+                and reading.get("verification_status") == "VISUAL_VALIDATED"
+                and reading.get("freshness_status") == "FRESH"
+            ]
+'''
+new_valid = '''            source_health = {}
+            for timeframe, reading in current.items():
+                fresh, age, age_reason = source_timestamp_is_fresh(
+                    reading.get("source_timestamp") if reading else None,
+                    max_reading_age,
+                )
+                valid = bool(
+                    reading
+                    and reading.get("provider") == "PlatformsVisualNeedleReader"
+                    and reading.get("verification_status") == "VISUAL_VALIDATED"
+                    and reading.get("freshness_status") == "FRESH"
+                    and fresh
+                )
+                source_health[timeframe] = {
+                    "current": valid,
+                    "source_age_seconds": round(age, 3) if age is not None else None,
+                    "freshness_reason": age_reason,
+                }
+            valid_visual_frames = [
+                timeframe for timeframe in frame_keys if source_health[timeframe]["current"]
+            ]
+'''
+if runtime.count(old_valid) != 1:
+    raise RuntimeError(f"Runtime current-frame anchor mismatch: {runtime.count(old_valid)}")
+runtime = runtime.replace(old_valid, new_valid, 1)
+runtime = runtime.replace(
+    '''                        "freshness_status": reading.get("freshness_status"),
+                    } if reading else {"status": "MISSING"}
+''',
+    '''                        "freshness_status": reading.get("freshness_status"),
+                        **source_health[timeframe],
+                    } if reading else {"status": "MISSING", **source_health[timeframe]}
+''',
+    1,
+)
+runtime_path.write_text(runtime, encoding="utf-8")
+
+# Identify the exact current DB record in the UI status JSON.
+reader_path = SRC / "platforms" / "visual_reader.py"
+reader = reader_path.read_text(encoding="utf-8")
+needle = "                            db.publish_reading(reading, history_min_value_delta=min_delta)\n"
+if "frame_status[key][\"reading_id\"] = reading[\"reading_id\"]" not in reader:
+    if reader.count(needle) != 1:
+        raise RuntimeError("Reader publication identity anchor mismatch")
+    reader = reader.replace(
+        needle,
+        needle
+        + "                            frame_status[key][\"reading_id\"] = reading[\"reading_id\"]\n"
+        + "                            frame_status[key][\"verification_status\"] = reading[\"verification_status\"]\n"
+        + "                            frame_status[key][\"rating\"] = reading[\"rating\"]\n",
+        1,
+    )
+reader_path.write_text(reader, encoding="utf-8")
+
+# Dashboard refuses stale, uncalibrated or mismatched readings in every tab.
+dashboard_path = SRC / "ui" / "dashboard.py"
+dashboard = dashboard_path.read_text(encoding="utf-8")
+if "source_timestamp_is_fresh" not in dashboard:
+    dashboard = dashboard.replace(
+        "from platforms.db import PlatformsDB\n",
+        "from platforms.db import PlatformsDB\nfrom platforms.freshness import source_timestamp_age_seconds, source_timestamp_is_fresh, validate_visual_rating_consistency\n",
+        1,
+    )
+
+start = dashboard.index("def calibration_is_ready(item: Any) -> bool:\n")
+end = dashboard.index("\n\ndef timestamp_age_seconds", start)
+new_calibration = '''def calibration_is_ready(item: Any) -> bool:
+    required = {
+        "center_x_ratio", "center_y_ratio", "arc_start_deg", "arc_end_deg",
+        "radius_min_ratio", "radius_max_ratio", "scale_min", "scale_max",
+        "calibration_image_size", "min_confidence", "min_parallel_candidates",
+    }
+    if not isinstance(item, dict) or not required.issubset(item):
+        return False
+    try:
+        values = [float(item[key]) for key in (
+            "center_x_ratio", "center_y_ratio", "arc_start_deg", "arc_end_deg",
+            "radius_min_ratio", "radius_max_ratio", "scale_min", "scale_max",
+            "min_confidence",
+        )]
+        width, height = (int(value) for value in item["calibration_image_size"])
+        min_parallel = int(item["min_parallel_candidates"])
+    except (TypeError, ValueError, KeyError):
+        return False
+    if not all(math.isfinite(value) for value in values):
+        return False
+    cx, cy, start, end, r_min, r_max, scale_min, scale_max, confidence = values
+    return bool(
+        0.0 <= cx <= 1.0 and 0.0 <= cy <= 1.0
+        and 35.0 <= abs(end - start) <= 300.0
+        and 0.0 < r_min < r_max
+        and -1.0 <= scale_min < scale_max <= 1.0
+        and 0.0 < confidence <= 1.0
+        and width >= 220 and height >= 140
+        and min_parallel >= 1
+    )
+'''
+dashboard = dashboard[:start] + new_calibration + dashboard[end:]
+
+timestamp_anchor = '''def timestamp_age_seconds(value: str | None) -> float | None:
+    if not value:
+        return None
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        return max(0.0, (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds())
+    except (TypeError, ValueError):
+        return None
+
+
+'''
+timestamp_replacement = timestamp_anchor + '''MAX_READING_AGE_SECONDS = float(CFG.get("visual_reader", {}).get("max_capture_age_seconds", 12.0))
+
+
+def frame_state_is_accepted(frame_key: str, state: dict[str, Any]) -> bool:
+    if not calibration_is_ready(calibration.get(frame_key)):
+        return False
+    fresh, _age, _reason = source_timestamp_is_fresh(
+        state.get("source_timestamp"), MAX_READING_AGE_SECONDS
+    )
+    try:
+        value = float(state.get("value"))
+        confidence = float(state.get("confidence", 0.0))
+        samples = int(state.get("stability_samples", 0) or 0)
+        required_samples = int(CFG.get("visual_reader", {}).get("stability_sample_count", 3))
+        minimum_confidence = float(calibration[frame_key].get("min_confidence", 0.62))
+    except (TypeError, ValueError):
+        return False
+    return bool(
+        fresh
+        and state.get("status") == "VISUAL_ESTIMATE"
+        and state.get("stability_status") == "STABLE"
+        and samples >= max(3, required_samples)
+        and state.get("provider_origin_verified") is True
+        and math.isfinite(value) and -1.0 <= value <= 1.0
+        and math.isfinite(confidence) and confidence >= minimum_confidence
+    )
+
+
+def current_db_reading(frame_key: str, row: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not row or row.get("timeframe") != frame_key:
+        return None
+    if not calibration_is_ready(calibration.get(frame_key)):
+        return None
+    if (
+        row.get("provider") != "PlatformsVisualNeedleReader"
+        or row.get("freshness_status") != "FRESH"
+        or row.get("verification_status") != "VISUAL_VALIDATED"
+    ):
+        return None
+    fresh, age, _reason = source_timestamp_is_fresh(
+        row.get("source_timestamp"), MAX_READING_AGE_SECONDS
+    )
+    if not fresh:
+        return None
+    try:
+        payload = json.loads(row.get("payload_json") or "{}")
+        value = float(row.get("value"))
+        samples = int(payload.get("stability_samples", 0) or 0)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if (
+        payload.get("reading_kind") != "CALIBRATED_VISUAL_NEEDLE_POSITION"
+        or payload.get("provider_origin_verified") is not True
+        or payload.get("stability_status") != "STABLE"
+        or samples < 3
+        or not math.isfinite(value)
+        or not -1.0 <= value <= 1.0
+    ):
+        return None
+    rating = row.get("rating")
+    sector_ok, _sector_reason = validate_visual_rating_consistency(value, rating, payload)
+    if payload.get("rating_status") != "STABLE" or not sector_ok:
+        rating = None
+    return {
+        "value": value, "rating": rating,
+        "age_seconds": age, "reading_id": row.get("reading_id"),
+    }
+
+
+'''
+if dashboard.count(timestamp_anchor) != 1:
+    raise RuntimeError(f"Dashboard timestamp helper anchor mismatch: {dashboard.count(timestamp_anchor)}")
+dashboard = dashboard.replace(timestamp_anchor, timestamp_replacement, 1)
+
+dashboard = dashboard.replace(
+    '''runtime_status = heartbeat.get("status", "لم يبدأ")
+reader_status = visual_status.get("status", "لم يبدأ")
+reader_updated = visual_status.get("updated_at") or visual_status.get("captured_at")
+reader_age = timestamp_age(reader_updated)
+ready_calibrations = sum(calibration_is_ready(calibration.get(key)) for key in FRAME_KEYS)
+''',
+    '''runtime_status = heartbeat.get("status", "لم يبدأ")
+reader_status = visual_status.get("status", "لم يبدأ")
+reader_updated = visual_status.get("updated_at") or visual_status.get("captured_at")
+reader_age = timestamp_age(reader_updated)
+reader_fresh, _reader_age_seconds, _reader_reason = source_timestamp_is_fresh(
+    reader_updated, MAX_READING_AGE_SECONDS
+)
+heartbeat_fresh, _heartbeat_age_seconds, _heartbeat_reason = source_timestamp_is_fresh(
+    heartbeat.get("heartbeat_at"), 5.0
+)
+if not reader_fresh:
+    reader_status = "متأخر — لا توجد دورة التقاط حديثة"
+if not heartbeat_fresh:
+    runtime_status = "متوقف أو متأخر — النبضة قديمة"
+ready_calibrations = sum(calibration_is_ready(calibration.get(key)) for key in FRAME_KEYS)
+''',
+    1,
+)
+
+frag_start = dashboard.index("@st.fragment(")
+frag_end = dashboard.index("\\n\\n# The compact health strip", frag_start)
+new_fragment = '''@st.fragment(run_every=max(1.0, float(CFG.get("visual_reader", {}).get("capture_interval_seconds", 2.0))))
+def render_frame_reading_table(frame_key: str, frame_label: str) -> None:
+    """Render only a source-fresh SQLite record and never leave stale ratings visible."""
+    latest_status = read_json(visual_status_path)
+    frames = latest_status.get("frames", {})
+    state = frames.get(frame_key, {}) if isinstance(frames, dict) else {}
+    live_accepted = frame_state_is_accepted(frame_key, state)
+    stored = current_db_reading(frame_key, DB.latest_reading(frame_key))
+    matching_current = bool(
+        live_accepted and stored
+        and state.get("reading_id")
+        and state.get("reading_id") == stored.get("reading_id")
+    )
+    if stored:
+        value_text = f"{stored['value']:+.4f}"
+        labels = {
+            "STRONG_SELL": "بيع قوي", "SELL": "بيع", "NEUTRAL": "حياد",
+            "BUY": "شراء", "STRONG_BUY": "شراء قوي",
+        }
+        rating_text = labels.get(stored.get("rating"), "غير متاح")
+        age_text = f"{int(stored['age_seconds'])} ثانية"
+        if matching_current:
+            status_text = "مستقرة — معرّف القراءة مطابق للسجل الحالي في SQLite"
+            try:
+                position = state.get("position_percent")
+                position_text = f"{float(position):.2f}%" if position is not None else "—"
+                confidence = f"{float(state.get('confidence', 0.0)):.1%}"
+            except (TypeError, ValueError):
+                position_text, confidence = "—", "—"
+        else:
+            status_text = "آخر قراءة ثابتة حديثة — العينة الجديدة قيد التحقق"
+            position_text, confidence = "—", "—"
+    else:
+        value_text, rating_text = "غير متاح", "غير متاح"
+        position_text, confidence, age_text = "—", "—", "—"
+        status_text = str(state.get("status", "بانتظار قراءة موثوقة"))
+        fresh, age, reason = source_timestamp_is_fresh(
+            state.get("source_timestamp"), MAX_READING_AGE_SECONDS
+        )
+        if not fresh:
+            status_text = "قراءة قديمة أو وقت مصدر غير صالح — أُخفي الرقم والتصنيف"
+            if age is not None:
+                age_text = f"{int(max(0.0, age))} ثانية"
+        elif not calibration_is_ready(calibration.get(frame_key)):
+            status_text = "المعايرة غير صالحة أو غير مكتملة"
+        elif state.get("provider_origin_verified") is not True:
+            status_text = "مصدر TradingView غير مؤكد"
+    st.table([{
+        "الإطار": frame_key, "رقم الشوكة": value_text, "التصنيف": rating_text,
+        "الموضع": position_text, "الثقة": confidence, "عمر آخر قراءة": age_text,
+        "حالة القراءة": status_text,
+    }])
+    st.caption(f"آخر معرّف قراءة صالح: {stored.get('reading_id') if stored else 'لا توجد قراءة حديثة'}")
+    st.caption("تُحلّل صورة الملخص في الذاكرة فقط ثم تُحرّر؛ لا يُحتفظ بملفات PNG على القرص.")
+    if not matching_current:
+        st.caption("تُعرض آخر قراءة ثابتة فقط داخل نافذة الحداثة؛ وعند انتهائها يُحجب الرقم والتصنيف معًا.")
+'''
+dashboard = dashboard[:frag_start] + new_fragment + dashboard[frag_end:]
+
+old_overview = '''        status = frame_status.get("status", "WAITING_FOR_CAPTURE")
+        is_ready = status == "VISUAL_ESTIMATE" and frame_status.get("value") is not None
+        value_text = f"{float(frame_status['value']):+.4f}" if is_ready else "غير متاح"
+'''
+new_overview = '''        status = frame_status.get("status", "WAITING_FOR_CAPTURE")
+        live_accepted = frame_state_is_accepted(key, frame_status)
+        db_current = current_db_reading(key, latest)
+        matching_current = bool(
+            live_accepted and db_current and frame_status.get("reading_id")
+            and frame_status.get("reading_id") == db_current.get("reading_id")
+        )
+        is_ready = db_current is not None
+        value_text = f"{db_current['value']:+.4f}" if db_current else "غير متاح"
+        if db_current and not matching_current:
+            status = "آخر قراءة ثابتة حديثة — الالتقاط الحالي قيد التحقق"
+'''
+if dashboard.count(old_overview) != 1:
+    raise RuntimeError("Overview status block anchor mismatch")
+dashboard = dashboard.replace(old_overview, new_overview, 1)
+
+old_overview_caption = '''            if is_ready:
+                st.metric("موضع الشوكة التقديري", value_text)
+                st.caption(f"الثقة: {frame_status.get('confidence', '—')} · {timestamp_age(frame_status.get('source_timestamp'))}")
+'''
+new_overview_caption = '''            if is_ready:
+                st.metric("موضع الشوكة التقديري", value_text)
+                st.caption(
+                    f"ثقة {float(frame_status.get('confidence', 0.0)):.1%} · عمر المصدر {int(db_current['age_seconds'])} ثانية"
+                    if matching_current else f"آخر قراءة ثابتة · عمرها {int(db_current['age_seconds'])} ثانية"
+                )
+'''
+if dashboard.count(old_overview_caption) != 1:
+    raise RuntimeError("Overview age caption anchor mismatch")
+dashboard = dashboard.replace(old_overview_caption, new_overview_caption, 1)
+
+old_capture = '''                status = frame_state.get("status", "WAITING_FOR_CAPTURE")
+                if (
+                    status == "VISUAL_ESTIMATE"
+                    and frame_state.get("stability_status") == "STABLE"
+                    and frame_state.get("value") is not None
+                ):
+                    st.metric("موضع الشوكة التقديري", f"{float(frame_state['value']):+.4f}")
+                    st.caption(
+                        f"الثقة {float(frame_state.get('confidence', 0.0)):.1%} · "
+                        f"{timestamp_age(frame_state.get('source_timestamp'))}"
+                    )
+                else:
+                    st.info(f"حالة القارئ: {status}")
+'''
+new_capture = '''                status = frame_state.get("status", "WAITING_FOR_CAPTURE")
+                stored_frame = current_db_reading(key, DB.latest_reading(key))
+                live_frame_ok = frame_state_is_accepted(key, frame_state)
+                if stored_frame:
+                    st.metric("آخر موضع شوكة ثابت وحديث", f"{stored_frame['value']:+.4f}")
+                    st.caption(f"عمر المصدر {int(stored_frame['age_seconds'])} ثانية")
+                    if not live_frame_ok:
+                        st.caption("العينة الحية الجديدة لم تجتز شروط القبول؛ المعروض هو آخر قراءة صالحة.")
+                else:
+                    st.info(f"حالة القارئ: {status} — لا توجد قراءة حديثة معتمدة.")
+'''
+if dashboard.count(old_capture) != 1:
+    raise RuntimeError("Capture tab live display anchor mismatch")
+dashboard = dashboard.replace(old_capture, new_capture, 1)
+
+dashboard = dashboard.replace(
+    "التقاط التشغيل اليومي يعمل في الذاكرة فقط ولا ينشئ أرشيف PNG.",
+    "التقاط التشغيل اليومي يعمل في الذاكرة فقط ولا ينشئ أرشيف PNG. تُحجب القراءة تلقائيًا عند انتهاء نافذة الحداثة."
+)
+dashboard_path.write_text(dashboard, encoding="utf-8")
+
+print("Applied source-time validation to E8/Runtime, record identity to UI, and stale-data suppression in every dashboard view.")
