@@ -821,6 +821,31 @@ new_table = '''    rating_text = rating_labels.get(state.get("rating"), "غير 
     }])
 '''
 replace_once(dashboard_path, old_table, new_table, "dashboard table classification column")
+
+old_stable_branch = '''    if stable:
+        value_text = f"{float(state['value']):+.4f}"
+        position = state.get("position_percent")
+        position_text = f"{float(position):.2f}%" if position is not None else "—"
+        confidence = f"{float(state.get('confidence', 0.0)):.1%}"
+        status_text = "مستقرة — TradingView مؤكد"
+        age_text = f"{int(age)} ثانية"
+'''
+new_stable_branch = '''    if stable and db_fresh:
+        value_text = f"{db_value:+.4f}"
+        position = state.get("position_percent")
+        position_text = f"{float(position):.2f}%" if position is not None else "—"
+        confidence = f"{float(state.get('confidence', 0.0)):.1%}"
+        status_text = "مستقرة — نفس القراءة المنشورة في SQLite وE8"
+        age_text = f"{int(db_age)} ثانية"
+'''
+replace_once(dashboard_path, old_stable_branch, new_stable_branch, "dashboard uses current SQLite value")
+
+replace_once(
+    dashboard_path,
+    'rating_text = rating_labels.get(state.get("rating"), "غير متاح") if state.get("rating_status") == "STABLE" else db_rating_text',
+    'rating_text = db_rating_text',
+    "dashboard classification from current SQLite reading",
+)
 replace_once(
     dashboard_path,
     'st.caption("يُحجب الرقم حتى تتوافر معايرة صحيحة ومصدر مؤكد وثلاث عينات مستقرة وصورة حديثة.")',
@@ -842,6 +867,15 @@ contract["properties"]["verification_status"]["enum"] = ["VISUAL_VALIDATED", "VE
 contract["properties"]["freshness_status"]["enum"] = ["FRESH", "STALE", "UNKNOWN"]
 contract["properties"]["rating"]["description"] = "One of the five rendered TradingView gauge color sectors, classified from the in-memory capture."
 contract["properties"]["value"]["description"] = "Calibrated visual estimate of the visible needle position in the [-1,+1] scale."
+contract["properties"]["reading_kind"] = {"const": "CALIBRATED_VISUAL_NEEDLE_POSITION"}
+contract["properties"]["captured_at"] = {"type": "string", "format": "date-time"}
+contract["properties"]["rating_status"] = {"enum": ["STABLE", "UNSTABLE", "UNAVAILABLE", "CLASSIFIED", "AMBIGUOUS_RATING_BOUNDARY"]}
+contract["properties"]["rating_color_margin_lab"] = {"type": ["number", "null"], "minimum": 0}
+contract["properties"]["rating_reason"] = {"type": ["string", "null"]}
+contract["properties"]["stability_status"] = {"enum": ["STABLE", "UNSTABLE"]}
+contract["properties"]["stability_samples"] = {"type": "integer", "minimum": 0}
+contract["properties"]["confidence"] = {"type": "number", "minimum": 0, "maximum": 1}
+contract["properties"]["provider_origin_verified"] = {"type": "boolean"}
 contract_path.write_text(json.dumps(contract, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 config_path = source_root / "config" / "platforms.toml"
