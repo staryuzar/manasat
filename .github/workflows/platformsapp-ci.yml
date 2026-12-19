@@ -88,6 +88,9 @@ jobs:
         with:
           name: platformsapp-0.1.11-windows-live-reading-tables
           path: |
+            _ci_source/platforms/visual_reader.py
+            _ci_source/platforms/visual_calibrator.py
+            _ci_source/config/platforms.toml
             _ci_source/data/live_capture/**
             _ci_source/data/visual_reader/captures/**
             _ci_source/data/visual_reader_status.json
