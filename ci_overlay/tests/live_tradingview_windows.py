@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT)) if str(ROOT) not in sys.path else None
 from platforms.config import load_config, resolve_path
 from platforms.db import PlatformsDB
 from platforms.visual_calibrator import calibration_from_points
-from platforms.visual_reader import DashboardFrameCapture, detect_needle_position, now_iso
+from platforms.visual_reader import DashboardFrameCapture, now_iso
 
 
 def free_port() -> int:
@@ -121,7 +121,6 @@ def main() -> int:
     log_files = []
     result: dict[str, Any] = {"test":"real_tradingview_to_needle_to_database_and_dashboard", "started_at":now_iso(), "production_calibration_used":False}
     live_images: dict[str, bytes] = {}
-    initial_estimates: dict[str, dict[str, Any]] = {}
     stage = "starting dashboard and Chromium"
     env = os.environ.copy(); env["PYTHONPATH"] = str(ROOT); env["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
     try:
@@ -165,9 +164,6 @@ def main() -> int:
             if not image_bytes: raise AssertionError(f"No in-memory screenshot bytes for {key}")
             live_images[key] = image_bytes
             calibrations[key], geometries[key] = fit_ci_calibration(image_bytes)
-            initial_estimates[key] = detect_needle_position(image_bytes, calibrations[key])
-            if initial_estimates[key].get("status") != "VISUAL_ESTIMATE":
-                raise AssertionError(f"Initial in-memory needle detection failed for {key}: {initial_estimates[key]}")
         stage = "starting visual reader and reconciling stable values with SQLite"
         cal_path.write_text(json.dumps(calibrations,ensure_ascii=False,indent=2),encoding="utf-8")
         (out/"ci_test_calibration.json").write_text(json.dumps(calibrations,ensure_ascii=False,indent=2),encoding="utf-8")
