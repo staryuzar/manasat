@@ -515,7 +515,7 @@ entry = """## 0.1.15-alpha — حماية حداثة المصدر واتساق �
 - ربط كل حالة مرئية بمعرّف القراءة الحالي في SQLite لمنع عرض سجل مختلف على أنه مطابق.
 - التحقق من تطابق التصنيف اللوني مع النسبة الرقمية للقوس والحدود الخمسة المعتمدة.
 - الاحتفاظ بحالة المنطقة القوية خلال فجوة مصدر مجهولة لمنع إعادة الإشارة عند عودة نفس المنطقة قبل رصد خروج موثوق.
-- إضافة اختبارات مستقلة للحداثة المستقبلية والقديمة واتساق التصنيف وإعادة الدخول.
+- إضافة اختبارات مستقلة للحداثة المستقبلية والقديمة واتساق التصنيف وإعادة الدخول واتجاه طرفَي معايرة القوس.
 
 """
 if "## 0.1.15-alpha" not in changelog:
@@ -531,7 +531,7 @@ limits += """
 limits_path.write_text(limits, encoding="utf-8")
 verification_path = SRC / "docs" / "BUILD_VERIFICATION.txt"
 verify = verification_path.read_text(encoding="utf-8").replace("0.1.14-alpha", "0.1.15-alpha")
-verify += "\nFreshness: E8, Runtime and UI independently enforce max_capture_age_seconds using UTC source_timestamp; missing/naive/malformed, far-future and stale readings fail closed. Dashboard display also requires the same reading_id in reader status and SQLite.\n"
+verify += "\nCalibration geometry: the -1 scale endpoint must be left of the pivot and the +1 endpoint right of the pivot, both on the upper gauge arc; reverse/lower-arc selections fail closed. Freshness: E8, Runtime and UI independently enforce max_capture_age_seconds using UTC source_timestamp; missing/naive/malformed, far-future and stale readings fail closed. Dashboard display also requires the same reading_id in reader status and SQLite.\n"
 verification_path.write_text(verify, encoding="utf-8")
 
 # Reject reversed or lower-half calibration clicks for the fixed upper semicircle dial.
@@ -562,5 +562,13 @@ new_calibration = '''    # This application uses the upper semicircle dial: -1 i
 if calibrator.count(old_calibration) != 1:
     raise RuntimeError(f"Calibration direction anchor mismatch: {calibrator.count(old_calibration)}")
 calibrator_path.write_text(calibrator.replace(old_calibration, new_calibration, 1), encoding="utf-8")
+
+checklist_path = SRC / "docs" / "CALIBRATION_ACCEPTANCE_CHECKLIST_AR.md"
+checklist = checklist_path.read_text(encoding="utf-8")
+checklist_old = "2. لكل إطار على حدة، حدد مركز محور الشوكة ثم طرف التدريج -1.0 ثم +1.0."
+checklist_new = "2. لكل إطار على حدة، حدد مركز محور الشوكة، ثم الطرف الأيسر للتدريج (-1.0)، ثم الطرف الأيمن (+1.0) على القوس العلوي. لا تعكس الترتيب."
+if checklist.count(checklist_old) != 1:
+    raise RuntimeError("Calibration checklist endpoint-order anchor mismatch.")
+checklist_path.write_text(checklist.replace(checklist_old, checklist_new, 1), encoding="utf-8")
 
 print("Applied source-time validation to E8/Runtime, record identity to UI, and stale-data suppression in every dashboard view.")
