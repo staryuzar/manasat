@@ -39,7 +39,7 @@ def make_gauge(sector_count: int = 5) -> tuple[np.ndarray, dict]:
     ring = (radius >= 82.0) & (radius <= 100.0) & (angle >= 0.0) & (angle <= 180.0)
 
     if sector_count == 5:
-        bounds = (0.0, 0.22, 0.45, 0.55, 0.78, 1.0)
+        bounds = (0.0, 0.25, 0.45, 0.55, 0.75, 1.0)
         colors = PALETTE
     else:
         bounds = (0.0, 0.45, 0.55, 1.0)
@@ -143,6 +143,15 @@ class VisualRatingAndE8Tests(unittest.TestCase):
                 self.assertEqual(result["rating"], expected, result)
                 self.assertEqual(result["rating_reference"], "USER_PLATFORMS_FIVE_ZONE_GAUGE_ARTWORK")
         self.assertEqual(result["rating_boundary_fractions"], [0.25, 0.45, 0.55, 0.75])
+
+    def test_needle_near_a_sector_boundary_is_withheld(self):
+        image, calibration = make_gauge(3)
+        for fraction in (0.24, 0.26, 0.44, 0.46, 0.54, 0.56, 0.74, 0.76):
+            with self.subTest(fraction=fraction):
+                angle = 180.0 - 180.0 * fraction
+                result = classify_gauge_rating(image, calibration, angle)
+                self.assertEqual(result["rating_status"], "AMBIGUOUS_RATING_BOUNDARY", result)
+                self.assertIsNone(result.get("rating"), result)
 
     def test_current_reading_upserts_without_growing_history_for_tiny_changes(self):
         with tempfile.TemporaryDirectory() as directory:
