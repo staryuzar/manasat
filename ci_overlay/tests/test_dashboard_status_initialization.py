@@ -45,6 +45,10 @@ class DashboardStatusInitializationTests(unittest.TestCase):
         ):
             self.assertIn(expected, self.overlay)
 
+    def test_overlay_compiles_release_packager_after_manifest_updates(self):
+        self.assertIn('"display_requires_sqlite_reading_id_match": True,', self.overlay)
+        self.assertIn('compile(packager, str(packager_path), "exec")', self.overlay)
+
     def test_overlay_checks_symbols_and_compiles_generated_dashboard(self):
         self.assertIn('compile(dashboard, str(dashboard_path), "exec")', self.overlay)
         self.assertIn("Generated dashboard is missing required live status setup", self.overlay)
