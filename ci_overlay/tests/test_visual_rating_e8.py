@@ -126,14 +126,13 @@ class VisualRatingAndE8Tests(unittest.TestCase):
         image, calibration = make_gauge(3)
         cases = (
             (0.10, "STRONG_SELL"),
-            (0.24, "STRONG_SELL"),
-            (0.26, "SELL"),
-            (0.44, "SELL"),
-            (0.46, "NEUTRAL"),
-            (0.54, "NEUTRAL"),
-            (0.56, "BUY"),
-            (0.74, "BUY"),
-            (0.76, "STRONG_BUY"),
+            (0.20, "STRONG_SELL"),
+            (0.30, "SELL"),
+            (0.40, "SELL"),
+            (0.50, "NEUTRAL"),
+            (0.60, "BUY"),
+            (0.70, "BUY"),
+            (0.80, "STRONG_BUY"),
             (0.90, "STRONG_BUY"),
         )
         for fraction, expected in cases:
@@ -146,7 +145,7 @@ class VisualRatingAndE8Tests(unittest.TestCase):
 
     def test_needle_near_a_sector_boundary_is_withheld(self):
         image, calibration = make_gauge(3)
-        for fraction in (0.24, 0.26, 0.44, 0.46, 0.54, 0.56, 0.74, 0.76):
+        for fraction in (0.245, 0.255, 0.445, 0.455, 0.545, 0.555, 0.745, 0.755):
             with self.subTest(fraction=fraction):
                 angle = 180.0 - 180.0 * fraction
                 result = classify_gauge_rating(image, calibration, angle)
