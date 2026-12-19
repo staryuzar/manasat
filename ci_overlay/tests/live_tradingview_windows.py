@@ -173,7 +173,7 @@ def main() -> int:
         stop_path.unlink(missing_ok=True)
         reader = subprocess.Popen([sys.executable,"-m","platforms.visual_reader"],cwd=ROOT,env=env,stdout=logs["reader"],stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)); processes.append(reader)
         # Open the required per-widget tables while the three-sample gate is warming up.
-        page.get_by_role("tab",name="ملخصات TradingView").click(timeout=20000)
+        page.get_by_role("tab",name="الملخص التنفيذي").click(timeout=20000)
         db = PlatformsDB(db_path)
         until = time.monotonic()+90
         accepted = {}
