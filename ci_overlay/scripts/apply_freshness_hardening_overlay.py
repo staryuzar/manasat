@@ -513,9 +513,9 @@ if packager.count(meta_anchor) != 1:
     raise RuntimeError(f"Packager freshness manifest anchor mismatch: {packager.count(meta_anchor)}")
 packager = packager.replace(
     meta_anchor,
-    meta_anchor + ',\n                "source_timestamp_enforced_by": ["VisualReader", "E8", "Runtime", "Dashboard"]'
-        + ',\n                "future_timestamp_tolerance_seconds": 2.0'
-        + ',\n                "display_requires_sqlite_reading_id_match": True',
+    meta_anchor + '\n                "source_timestamp_enforced_by": ["VisualReader", "E8", "Runtime", "Dashboard"],'
+        + '\n                "future_timestamp_tolerance_seconds": 2.0,'
+        + '\n                "display_requires_sqlite_reading_id_match": True',
     1,
 )
 packager_path.write_text(packager, encoding="utf-8")
