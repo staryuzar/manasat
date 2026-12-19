@@ -739,6 +739,9 @@ new_publish = '''                        if result.get("status") == "VISUAL_ESTI
                                 "rating_status": result.get("rating_status", "UNAVAILABLE"),
                                 "rating_color_margin_lab": result.get("rating_color_margin_lab"),
                                 "rating_reason": result.get("rating_status"),
+                                "rating_reference": result.get("rating_reference"),
+                                "rating_sector_fraction": result.get("rating_sector_fraction"),
+                                "rating_boundary_fractions": result.get("rating_boundary_fractions"),
                                 "stability_status": result.get("stability_status"),
                                 "stability_samples": result.get("stability_samples", 0),
                                 "confidence": result.get("confidence", 0.0),
@@ -843,6 +846,14 @@ contract["properties"]["captured_at"] = {"type": "string", "format": "date-time"
 contract["properties"]["rating_status"] = {"enum": ["STABLE", "UNSTABLE", "UNAVAILABLE", "CLASSIFIED", "AMBIGUOUS_RATING_BOUNDARY"]}
 contract["properties"]["rating_color_margin_lab"] = {"type": ["number", "null"], "minimum": 0}
 contract["properties"]["rating_reason"] = {"type": ["string", "null"]}
+contract["properties"]["rating_reference"] = {"type": ["string", "null"]}
+contract["properties"]["rating_sector_fraction"] = {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+contract["properties"]["rating_boundary_fractions"] = {
+    "type": "array",
+    "items": {"type": "number", "minimum": 0, "maximum": 1},
+    "minItems": 4,
+    "maxItems": 4,
+}
 contract["properties"]["stability_status"] = {"enum": ["STABLE", "UNSTABLE"]}
 contract["properties"]["stability_samples"] = {"type": "integer", "minimum": 0}
 contract["properties"]["confidence"] = {"type": "number", "minimum": 0, "maximum": 1}
