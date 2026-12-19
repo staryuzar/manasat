@@ -14,6 +14,10 @@ class LauncherSafetyTests(unittest.TestCase):
         self.assertIn("Get-NetTCPConnection -LocalPort $UiPort", self.source)
         self.assertIn("لم يتم إيقاف أي عملية خارجية", self.source)
 
+    def test_user_scoped_google_chrome_installation_is_detected(self):
+        self.assertIn("$env:LOCALAPPDATA", self.source)
+        self.assertIn("Google\\Chrome\\Application\\chrome.exe", self.source)
+
     def test_runtime_heartbeat_must_be_new_and_current(self):
         self.assertIn("runtime_heartbeat.json", self.source)
         self.assertIn("$RuntimeReady", self.source)
