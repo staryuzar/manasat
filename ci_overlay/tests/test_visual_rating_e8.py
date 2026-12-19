@@ -106,6 +106,17 @@ def visual_reading(
 
 
 class VisualRatingAndE8Tests(unittest.TestCase):
+    def test_e8_rejects_expired_future_and_naive_timestamps(self):
+        from datetime import timedelta
+        for offset in (-60, 60):
+            reading = visual_reading("r", "1m", "STRONG_BUY", 0.9)
+            reading["source_timestamp"] = (datetime.now(timezone.utc) + timedelta(seconds=offset)).isoformat()
+            self.assertFalse(E8DecisionEngine._reading_is_valid(reading)[0])
+        reading["source_timestamp"] = "2026-01-01T00:00:00"
+        self.assertFalse(E8DecisionEngine._reading_is_valid(reading)[0])
+        reading["source_timestamp"] = "invalid"
+        self.assertFalse(E8DecisionEngine._reading_is_valid(reading)[0])
+
     def test_five_rendered_color_sectors_map_to_five_ratings(self):
         image, calibration = make_gauge(5)
         cases = (
