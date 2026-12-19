@@ -25,7 +25,7 @@ EXCLUDED_DIRS = {
 EXCLUDED_ROOTS = {"data", "logs", "artifacts", "reports"}
 EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log", ".sqlite", ".sqlite3", ".db", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
 EXCLUDED_NAMES = {
-    ".env", ".env.local", ".env.production", "stop_visual_reader.request",
+    ".env", ".env.local", ".env.production", "stop_visual_reader.request", "requirements-test.txt",
     "visual_reader_status.json", "platforms.sqlite3", "platforms.sqlite3-wal",
     "platforms.sqlite3-shm", "PACKAGE_MANIFEST.json", "test-results.xml",
 }
