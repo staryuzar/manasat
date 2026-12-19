@@ -45,6 +45,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply visual reader quality overlay.' }
           python ci_overlay/scripts/apply_ephemeral_capture_overlay.py
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply in-memory ephemeral capture overlay.' }
+          python ci_overlay/scripts/apply_calibration_memory_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to apply memory-only calibration overlay.' }
+          python ci_overlay/scripts/apply_launcher_hardening_overlay.py
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to apply Windows launcher hardening overlay.' }
           Copy-Item 'ci_overlay/tests/test_visual_reader_stability.py' '_ci_source/tests/test_visual_reader_stability.py' -Force
           Copy-Item 'ci_overlay/tests/test_ephemeral_capture.py' '_ci_source/tests/test_ephemeral_capture.py' -Force
           Copy-Item 'ci_overlay/tests/test_visual_reader_capture.py' '_ci_source/tests/test_visual_reader_capture.py' -Force
@@ -52,7 +56,7 @@ jobs:
           Copy-Item 'ci_overlay/tests/live_tradingview_windows.py' '_ci_source/tests/live_tradingview_windows.py' -Force
           python ci_overlay/scripts/apply_dashboard_tables_overlay.py
           if ($LASTEXITCODE -ne 0) { throw 'Failed to apply live per-widget reading tables.' }
-          Write-Host 'Applied in-memory screenshots, colored-gauge readiness, immediate buffer release, needle stability checks, transient-image tables and Windows E2E assertions.'
+          Write-Host 'Applied memory-only screenshots and calibration previews, immediate buffer release, stable needle readings, hardened Windows startup, transient-image tables and Windows E2E assertions.'
       - name: Install Python dependencies
         working-directory: _ci_source
         run: python -m pip install -r requirements-test.txt
@@ -93,18 +97,18 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: PlatformsApp_0.1.11-alpha-Windows
+          name: PlatformsApp_0.1.12-alpha-Windows
           path: |
-            dist/PlatformsApp_0.1.11-alpha.zip
-            dist/PlatformsApp_0.1.11-alpha.zip.sha256
-            dist/PlatformsApp_0.1.11-alpha.zip.manifest.json
+            dist/PlatformsApp_0.1.12-alpha.zip
+            dist/PlatformsApp_0.1.12-alpha.zip.sha256
+            dist/PlatformsApp_0.1.12-alpha.zip.manifest.json
           if-no-files-found: error
           retention-days: 30
       - name: Upload reader source and non-image verification diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: platformsapp-0.1.11-windows-live-reading-tables
+          name: platformsapp-0.1.12-windows-live-reading-tables
           path: |
             _ci_source/platforms/visual_reader.py
             _ci_source/platforms/visual_calibrator.py
