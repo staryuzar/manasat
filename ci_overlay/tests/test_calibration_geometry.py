@@ -29,7 +29,7 @@ class CalibrationGeometryDirectionTests(unittest.TestCase):
     def test_both_endpoints_must_bracket_the_pivot(self):
         with self.assertRaisesRegex(ValueError, "left of the pivot"):
             calibration_from_points(
-                420, 270, (210, 182), (230, 182), (345, 182)
+                420, 270, (210, 182), (250, 182), (345, 182)
             )
 
 
