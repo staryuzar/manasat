@@ -534,4 +534,33 @@ verify = verification_path.read_text(encoding="utf-8").replace("0.1.14-alpha", "
 verify += "\nFreshness: E8, Runtime and UI independently enforce max_capture_age_seconds using UTC source_timestamp; missing/naive/malformed, far-future and stale readings fail closed. Dashboard display also requires the same reading_id in reader status and SQLite.\n"
 verification_path.write_text(verify, encoding="utf-8")
 
+# Reject reversed or lower-half calibration clicks for the fixed upper semicircle dial.
+calibrator_path = SRC / "platforms" / "visual_calibrator.py"
+calibrator = calibrator_path.read_text(encoding="utf-8")
+old_calibration = '''    start_angle = _angle(center, min_endpoint)
+    end_angle = _angle(center, max_endpoint)
+    angle_span = (end_angle - start_angle + 540.0) % 360.0 - 180.0
+    if abs(angle_span) < 35.0 or abs(angle_span) > 300.0:
+        raise ValueError("The selected scale endpoints do not define a plausible gauge arc.")
+'''
+new_calibration = '''    # This application uses the upper semicircle dial: -1 is left of the pivot
+    # and +1 is right. Reject reversed clicks rather than silently mirroring values.
+    if not (min_endpoint[0] < center[0] < max_endpoint[0]):
+        raise ValueError("For this gauge, select the -1 endpoint to the left of the pivot and +1 to the right.")
+    upper_arc_tolerance = basis * 0.06
+    if (
+        min_endpoint[1] > center[1] + upper_arc_tolerance
+        or max_endpoint[1] > center[1] + upper_arc_tolerance
+    ):
+        raise ValueError("Both scale endpoints must lie on the upper half of the gauge arc.")
+    start_angle = _angle(center, min_endpoint)
+    end_angle = _angle(center, max_endpoint)
+    angle_span = (end_angle - start_angle + 540.0) % 360.0 - 180.0
+    if angle_span >= -35.0 or abs(angle_span) > 300.0:
+        raise ValueError("The -1-to-+1 endpoints must define a left-to-right upper gauge arc.")
+'''
+if calibrator.count(old_calibration) != 1:
+    raise RuntimeError(f"Calibration direction anchor mismatch: {calibrator.count(old_calibration)}")
+calibrator_path.write_text(calibrator.replace(old_calibration, new_calibration, 1), encoding="utf-8")
+
 print("Applied source-time validation to E8/Runtime, record identity to UI, and stale-data suppression in every dashboard view.")
