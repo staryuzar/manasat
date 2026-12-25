@@ -13,8 +13,14 @@
       "access": "paid_api_token_required",
       "secret_env": "NEWHEDGE_API_TOKEN",
       "default_dataset": "funding-contracts",
-      "expected_fields": ["funding_rate", "open_interest", "exchange", "contract", "timestamp"],
-      "caution": "Paid API. One dataset request is made only when explicitly enabled. Never mix exchanges/contracts without retaining their identifiers."
+      "expected_fields": [
+        "funding_rate",
+        "open_interest",
+        "exchange",
+        "contract",
+        "timestamp"
+      ],
+      "caution": "Paid add-on on Advanced plan; official docs list $149/month or $119/month billed yearly. Each successful dataset response consumes one monthly allowance unit. Default is one funding-contracts request, manual opt-in only."
     },
     {
       "id": "fmchart",
@@ -22,10 +28,20 @@
       "market": "BTC_PERPETUAL",
       "role": "open_interest_funding_volume",
       "tier": "A",
-      "capture_urls": ["https://fmchart.com/derivatives/futures/bitcoin/"],
+      "capture_urls": [
+        "https://fmchart.com/derivatives/futures/bitcoin/"
+      ],
       "collector": "public_browser",
       "access": "public_web",
-      "expected_fields": ["open_interest", "open_interest_change", "futures_volume", "funding_rate", "long_short_ratio", "exchange", "as_of"],
+      "expected_fields": [
+        "open_interest",
+        "open_interest_change",
+        "futures_volume",
+        "funding_rate",
+        "long_short_ratio",
+        "exchange",
+        "as_of"
+      ],
       "caution": "Public page reports market-wide aggregates over the exchanges it tracks, not the entire market. Preserve its methodology and per-exchange scope."
     },
     {
@@ -34,10 +50,19 @@
       "market": "BTC_AND_CRYPTO",
       "role": "news_social_sentiment_and_liquidation_context",
       "tier": "A",
-      "capture_urls": ["https://sentideck.com/"],
+      "capture_urls": [
+        "https://sentideck.com/"
+      ],
       "collector": "public_browser",
       "access": "public_dynamic_dashboard",
-      "expected_fields": ["market_mood", "news_sentiment", "social_sentiment", "liquidation_flow", "options_skew", "timestamp"],
+      "expected_fields": [
+        "market_mood",
+        "news_sentiment",
+        "social_sentiment",
+        "liquidation_flow",
+        "options_skew",
+        "timestamp"
+      ],
       "caution": "Sentiment/context, not a standalone price forecast. Dashboard data may be loaded dynamically or may require a user session for some panels."
     },
     {
@@ -46,10 +71,17 @@
       "market": "BTC",
       "role": "15m_sentiment_index",
       "tier": "A",
-      "capture_urls": ["https://cfgi.io/bitcoin-fear-greed-index/"],
+      "capture_urls": [
+        "https://cfgi.io/bitcoin-fear-greed-index/"
+      ],
       "collector": "public_browser",
       "access": "public_page_api_access_may_vary",
-      "expected_fields": ["fear_greed_score", "sentiment_label", "as_of", "timeframe"],
+      "expected_fields": [
+        "fear_greed_score",
+        "sentiment_label",
+        "as_of",
+        "timeframe"
+      ],
       "caution": "A 15-minute sentiment index. It is a context feature, not an entry trigger or a probability of price direction."
     },
     {
@@ -58,11 +90,21 @@
       "market": "BTC",
       "role": "multi_timeframe_technical_summary",
       "tier": "A",
-      "capture_urls": ["https://cryptosignalapp.com/analysis/btc"],
+      "capture_urls": [
+        "https://cryptosignalapp.com/analysis"
+      ],
       "collector": "public_browser",
       "access": "public_page",
-      "expected_fields": ["overall_reading", "score", "timeframe", "timeframe_reading", "support", "resistance", "as_of"],
-      "caution": "The website says its analysis refreshes hourly. Keep the per-timeframe values and timestamp; do not treat them as tick-level or continuously refreshed signals."
+      "expected_fields": [
+        "overall_reading",
+        "score",
+        "timeframe",
+        "timeframe_reading",
+        "support",
+        "resistance",
+        "as_of"
+      ],
+      "caution": "Official page lists 5m and 15m among its analysis timeframes, refreshed hourly. It reports indicator readings, not a guaranteed or independent future-price prediction."
     },
     {
       "id": "gt3ai",
@@ -70,10 +112,19 @@
       "market": "BTC_SPOT_AND_DERIVATIVES",
       "role": "probabilistic_price_ranges_and_orderflow_forecast",
       "tier": "A",
-      "capture_urls": ["https://gt3ai.com/"],
+      "capture_urls": [
+        "https://gt3ai.com/"
+      ],
       "collector": "public_browser",
       "access": "access_unverified_may_be_account_gated",
-      "expected_fields": ["forecast_horizon", "price_target", "lower_bound", "upper_bound", "confidence_level", "as_of"],
+      "expected_fields": [
+        "forecast_horizon",
+        "price_target",
+        "lower_bound",
+        "upper_bound",
+        "confidence_level",
+        "as_of"
+      ],
       "caution": "Research indicates 4H-to-1D forecasts, not M1/M5/M15. Do not infer short-term signals from longer-horizon ranges. Do not attempt to bypass sign-in or anti-bot controls."
     },
     {
@@ -84,12 +135,20 @@
       "tier": "A",
       "capture_urls": [
         "https://www.blockscholes.com/analytics/market-data",
-        "https://www.blockscholes.com/analytics/derivatives"
+        "https://www.blockscholes.com/analytics"
       ],
       "collector": "public_browser",
       "access": "public_pages_paid_data_api",
-      "expected_fields": ["implied_volatility", "volatility_skew", "risk_reversal", "open_interest", "funding_rate", "forward_basis", "as_of"],
-      "caution": "Public pages may be illustrative or partial. Structured real-time REST/WebSocket access is a separate data plan and is not activated by this workflow."
+      "expected_fields": [
+        "implied_volatility",
+        "volatility_skew",
+        "risk_reversal",
+        "open_interest",
+        "funding_rate",
+        "forward_basis",
+        "as_of"
+      ],
+      "caution": "Public market-data page shows normalized spot, perpetual, futures and options snapshots from 30+ sources; full tick-level streaming/API data requires a data agreement or plan. This workflow captures only public pages."
     },
     {
       "id": "akorderflow",
@@ -103,7 +162,20 @@
       ],
       "collector": "public_browser",
       "access": "public_pages",
-      "expected_fields": ["xauusd_price", "gc_volume_profile", "poc", "vah", "val", "vwap", "basis", "entry", "stop_loss", "target", "signal_time", "outcome"],
+      "expected_fields": [
+        "xauusd_price",
+        "gc_volume_profile",
+        "poc",
+        "vah",
+        "val",
+        "vwap",
+        "basis",
+        "entry",
+        "stop_loss",
+        "target",
+        "signal_time",
+        "outcome"
+      ],
       "caution": "GC futures volume and broker XAUUSD are different instruments. Preserve the measured basis; never label GC volume or order book as a global XAUUSD spot order book."
     },
     {
@@ -112,11 +184,24 @@
       "market": "XAUUSD_AND_BTCUSD",
       "role": "published_signal_history_and_results",
       "tier": "A",
-      "capture_urls": ["https://www.gofxai.com/transparency?lang=en"],
+      "capture_urls": [
+        "https://www.gofxai.com/transparency"
+      ],
       "collector": "public_browser",
       "access": "public_history_member_signal_details",
-      "expected_fields": ["market", "signal_time", "direction", "entry", "stop_loss", "target", "outcome", "closed_count", "wins", "losses"],
-      "caution": "Use the public closed-signal record. Live entry/stop/target details may be member-only; do not attempt account or paywall bypass."
+      "expected_fields": [
+        "market",
+        "signal_time",
+        "direction",
+        "entry",
+        "stop_loss",
+        "target",
+        "outcome",
+        "closed_count",
+        "wins",
+        "losses"
+      ],
+      "caution": "Public closed-signal history publishes wins and losses, entry/stop/target and outcomes. Keep BTC points and gold pips separate; never read aggregate win rate as guaranteed future performance."
     },
     {
       "id": "xauusdglobal",
@@ -124,26 +209,45 @@
       "market": "XAUUSD_AND_COMEX_GC",
       "role": "gold_institutional_context_cot_etf_curve",
       "tier": "A",
-      "capture_urls": ["https://www.xauusdglobal.com/pro/"],
+      "capture_urls": [
+        "https://www.xauusdglobal.com/pro/"
+      ],
       "collector": "public_browser",
       "access": "public_page",
-      "expected_fields": ["gold_price", "futures_basis", "futures_curve", "cot_positioning", "etf_flows", "central_bank_flows", "volume_profile", "as_of"],
+      "expected_fields": [
+        "gold_price",
+        "futures_basis",
+        "futures_curve",
+        "cot_positioning",
+        "etf_flows",
+        "central_bank_flows",
+        "volume_profile",
+        "as_of"
+      ],
       "caution": "Mostly context data with mixed cadences: futures/volume hourly to several times daily, COT weekly, ETF daily and central-bank data monthly. Never vote as an M1/M5 signal."
     },
     {
       "id": "icc_terminal",
-      "name": "ICC Terminal / ICC Charts",
-      "market": "XAUUSD_AND_BTC_FUTURES",
-      "role": "institutional_positioning_cme_flow_and_smc_chart_context",
+      "name": "ICC Charts (ICC Terminal product)",
+      "market": "XAUUSD_AND_BTC",
+      "role": "live_chart_ict_models_fvg_order_blocks_liquidity",
       "tier": "A",
       "capture_urls": [
-        "https://iccterminal.trade/",
         "https://chart.iccterminal.trade/"
       ],
       "collector": "public_browser",
-      "access": "public_summary_vip_details_may_require_account",
-      "expected_fields": ["cot_net_position", "cot_index", "cme_settlement", "cme_volume", "open_interest", "five_day_bias", "market_bias", "as_of"],
-      "caution": "COT is weekly and CME flow is daily; some terminal details require an account. ICC Charts and ICC Terminal are different data products; keep their evidence distinct."
+      "access": "public_chart_account_for_some_models_and_alerts",
+      "expected_fields": [
+        "symbol",
+        "timeframe",
+        "fair_value_gap",
+        "order_block",
+        "liquidity",
+        "killzone",
+        "model_setup",
+        "alert_time"
+      ],
+      "caution": "Verified public product is ICC Charts: browser charts for forex, gold, indices and crypto with FVG, order blocks, liquidity, killzones and 25 rule-based models. Do not assume it is an institutional COT or centralized CME order-flow source."
     },
     {
       "id": "levelengine",
@@ -151,10 +255,20 @@
       "market": "XAUUSD",
       "role": "daily_h4_h1_directional_levels",
       "tier": "A",
-      "capture_urls": ["https://levelengine.ai/gold-signals"],
+      "capture_urls": [
+        "https://levelengine.ai/gold-signals"
+      ],
       "collector": "public_browser",
       "access": "public_levels_account_for_full_terminal",
-      "expected_fields": ["timeframe", "buy_above", "sell_below", "support_levels", "resistance_levels", "zone", "as_of"],
+      "expected_fields": [
+        "timeframe",
+        "buy_above",
+        "sell_below",
+        "support_levels",
+        "resistance_levels",
+        "zone",
+        "as_of"
+      ],
       "caution": "Published horizons are D1/H4/H1, recomputed on candle close. Not a source for M1/M5 predictions; retain each timeframe independently."
     }
   ]
