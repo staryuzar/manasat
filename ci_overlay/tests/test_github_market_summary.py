@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
-from io import BytesIO
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from platforms.github_market_summary import (
@@ -12,6 +13,7 @@ from platforms.github_market_summary import (
     eligible_sources,
     fetch_summary,
     validate_snapshot,
+    publish_snapshot_to_github,
 )
 
 
@@ -115,6 +117,37 @@ class GithubMarketSummaryTests(unittest.TestCase):
         self.assertEqual(urlsplit(seen["url"]).hostname, "raw.githubusercontent.com")
         self.assertIn("_platforms_cache_bust=", seen["url"])
         self.assertEqual(seen["cache_control"], "no-cache, no-store, max-age=0")
+
+    def test_publisher_updates_existing_github_raw_file_with_valid_snapshot(self):
+        now = datetime.now(timezone.utc)
+        snapshot = make_snapshot(now)
+        seen = {"methods": []}
+        def opener(request, timeout):
+            seen["methods"].append(request.get_method())
+            if request.get_method() == "GET":
+                return FakeResponse(json.dumps({"sha": "a" * 40}).encode("utf-8"))
+            body = json.loads(request.data.decode("utf-8"))
+            seen["body"] = body
+            return FakeResponse(json.dumps({
+                "content": {"sha": "b" * 40},
+                "commit": {"sha": "c" * 40},
+            }).encode("utf-8"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest_summary.json"
+            path.write_text(json.dumps(snapshot), encoding="utf-8")
+            result = publish_snapshot_to_github(
+                path,
+                token="test-token",
+                repository="staryuzar/manasat",
+                branch="market-data-live",
+                timeout_seconds=2,
+                opener=opener,
+            )
+        self.assertEqual(seen["methods"], ["GET", "PUT"])
+        self.assertEqual(seen["body"]["branch"], "market-data-live")
+        self.assertEqual(seen["body"]["sha"], "a" * 40)
+        self.assertEqual(result["commit_sha"], "c" * 40)
+        self.assertEqual(result["snapshot_id"], snapshot["snapshot_id"])
 
     def test_refuses_arbitrary_hosts_and_non_https_urls(self):
         for url in ("http://raw.githubusercontent.com/a/b/c.json", "https://example.com/summary.json"):
