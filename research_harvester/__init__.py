@@ -1,0 +1,1 @@
+"""PlatformsApp external market-source research harvester."""
