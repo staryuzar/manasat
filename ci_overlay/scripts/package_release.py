@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path.cwd()
 SOURCE = ROOT / "_ci_source"
 DIST = ROOT / "dist"
-VERSION = "0.1.13-alpha"
+VERSION = "0.1.15-alpha"
 ARCHIVE_NAME = f"PlatformsApp_{VERSION}.zip"
 
 EXCLUDED_DIRS = {
@@ -173,7 +173,7 @@ def main() -> None:
             "reading_method": "Calibrated in-memory visual needle reading and five rendered gauge color sectors",
             "ui": {
                 "framework": "Streamlit",
-                "tabs": ["نظرة عامة", "ملخصات TradingView", "الالتقاط والمعايرة", "اتصال MT5 والتنفيذ", "سجل الأحداث"],
+                "tabs": ["ملخصات TradingView", "مصادر السوق من GitHub", "نظرة عامة", "الالتقاط والمعايرة", "اتصال MT5 والتنفيذ", "سجل الأحداث"],
                 "per_timeframe_reading_tables": True,
                 "capture_preview": "status_and_dimensions_only_no_saved_image",
                 "launch_calibrator_action": True,
