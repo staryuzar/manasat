@@ -15,6 +15,8 @@ from urllib.parse import urlsplit, urlunsplit
 import requests
 from playwright.async_api import async_playwright
 
+from .summary_protocol import build_snapshot
+
 
 ROOT = Path(__file__).resolve().parent
 CATALOG_PATH = ROOT / "sources.json"
@@ -373,6 +375,13 @@ def write_outputs(results: list[dict[str, Any]], output_dir: Path) -> None:
         "sources": results
     }
     (output_dir / "market_sources.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # The summary is only valid for 30 seconds. Artifact retention is longer;
+    # the local reader enforces the TTL before the program may consume it.
+    snapshot = build_snapshot(results, ttl_seconds=30)
+    (output_dir / "latest_summary.json").write_text(
+        json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
     with (output_dir / "market_sources.csv").open("w", newline="", encoding="utf-8-sig") as handle:
         fields = ["source_id", "provider", "market", "role", "tier", "status", "captured_at_utc", "source_as_of_hint", "metric_count", "page_count", "network_event_count"]
