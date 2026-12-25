@@ -69,7 +69,7 @@ def _parse_fmchart(text: str) -> tuple[list[dict[str, Any]], str | None]:
     if funding:
         metrics.append(_metric("funding_rate", float(funding.group(1)), raw_key="OI-weighted funding rate",
                                path="visible_text.funding_rate", unit="percent_per_8h"))
-    ratio = re.search(r"(?:account\s+)?long/short ratio\s+is\s*([\d,.]+)", text, re.I)
+    ratio = re.search(r"(?:account\s+)?long/short ratio\s+is\s*([\d,]+(?:\.\d+)?)(?=\s|$)", text, re.I)
     if ratio:
         metrics.append(_metric("long_short_ratio", float(ratio.group(1)), raw_key="Binance account long/short ratio",
                                path="visible_text.long_short_ratio", unit="ratio"))
@@ -122,7 +122,7 @@ def _parse_cryptosignalapp(text: str) -> tuple[list[dict[str, Any]], str | None]
             _metric("crypto_market_average_score", float(total.group(2)),
                     raw_key="average score", path="visible_text.market_breadth.average_score", unit="0_to_100"),
         ])
-    label = re.search(r"Market sentiment\s+([A-Za-z][A-Za-z ]{1,30})", text, re.I)
+    label = re.search(r"Market sentiment\s+([A-Za-z][A-Za-z ]{0,20}?)\s+Across\s+[\d,]+\s+coins?", text, re.I)
     if label:
         metrics.append(_metric("crypto_market_sentiment", label.group(1).strip(),
                                raw_key="market sentiment", path="visible_text.market_breadth.sentiment"))
