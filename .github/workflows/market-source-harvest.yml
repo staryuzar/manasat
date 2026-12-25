@@ -49,11 +49,11 @@ jobs:
 
       - name: Run public source extraction and quality gate
         env:
-          NEWHEDGE_API_TOKEN: \${{ secrets.NEWHEDGE_API_TOKEN }}
+          NEWHEDGE_API_TOKEN: ${{ secrets.NEWHEDGE_API_TOKEN }}
           NEWHEDGE_DATASET: funding-contracts
         run: |
           ARGS=""
-          if [ "\${{ github.event_name }}" = "workflow_dispatch" ] && [ "\${{ inputs.include_paid_api }}" = "true" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.include_paid_api }}" = "true" ]; then
             ARGS="--include-paid-api"
           fi
           python -m research_harvester.quality_runner --output-dir output $ARGS
@@ -62,7 +62,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: PlatformsApp-market-sources-\${{ github.run_id }}
+          name: PlatformsApp-market-sources-${{ github.run_id }}
           path: |
             output/market_sources.json
             output/latest_summary.json
