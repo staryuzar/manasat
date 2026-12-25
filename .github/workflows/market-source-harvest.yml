@@ -65,6 +65,7 @@ jobs:
           name: PlatformsApp-market-sources-${{ github.run_id }}
           path: |
             output/market_sources.json
+            output/latest_summary.json
             output/market_sources.csv
             output/run_summary.md
           if-no-files-found: warn
