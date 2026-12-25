@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path.cwd()
 SOURCE = ROOT / "_ci_source"
 DIST = ROOT / "dist"
-VERSION = "0.1.15-alpha"
+VERSION = "0.1.13-alpha"
 ARCHIVE_NAME = f"PlatformsApp_{VERSION}.zip"
 
 EXCLUDED_DIRS = {
