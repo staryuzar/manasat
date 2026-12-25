@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import tempfile
@@ -32,14 +33,18 @@ def parse_utc(value: str) -> datetime:
 
 
 def _market_buckets(sources: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    btc, gold = [], []
+    btc, gold, comex, other = [], [], [], []
     for source in sources:
         market = str(source.get("market", "")).upper()
         if "BTC" in market:
             btc.append(source)
-        if "XAUUSD" in market or "GOLD" in market or "COMEX" in market:
+        if "XAUUSD" in market:
             gold.append(source)
-    return {"BTC": btc, "XAUUSD": gold}
+        if "COMEX" in market or "GC" in market or "MGC" in market:
+            comex.append(source)
+        if not any(token in market for token in ("BTC", "XAUUSD", "GOLD", "COMEX", "GC", "MGC")):
+            other.append(source)
+    return {"BTC": btc, "XAUUSD": gold, "COMEX_GC_MGC": comex, "OTHER": other}
 
 
 def build_snapshot(
@@ -97,7 +102,7 @@ def validate_snapshot(snapshot: dict[str, Any], *, now: datetime | None = None) 
     body = {key: value for key, value in snapshot.items() if key != "content_sha256"}
     canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     actual = hashlib.sha256(canonical).hexdigest()
-    if not isinstance(expected, str) or not hashlib.compare_digest(expected, actual):
+    if not isinstance(expected, str) or not hmac.compare_digest(expected, actual):
         raise ValueError("Snapshot integrity check failed")
     return snapshot
 
