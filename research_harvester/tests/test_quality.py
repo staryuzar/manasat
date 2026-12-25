@@ -12,7 +12,7 @@ from research_harvester.summary_protocol import build_snapshot, validate_snapsho
 class SourceQualityTests(unittest.TestCase):
     def test_fmchart_extracts_visible_btc_perpetual_metrics_and_source_time(self):
         text = (
-            "BTC perpetual futures across 15 exchanges tracked by FMchart is $14.74B, "
+            "BTC perpetual futures open interest across 15 exchanges tracked by FMchart is $14.74B, "
             "up 6.30% in 24 hours; 24h volume on exchanges is $43.21B; "
             "the OI-weighted 8-hour funding rate is 0.0058%; "
             "the Binance account long/short ratio is 1.47. "
