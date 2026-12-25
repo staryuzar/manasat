@@ -27,6 +27,12 @@ USER_AGENT = "PlatformsAppResearchHarvester/1.0 (+public market-data research)"
 
 ALIASES: dict[str, tuple[str, ...]] = {
     "price": ("price", "lastprice", "last_price", "currentprice", "current_price", "markprice", "mark_price", "indexprice", "index_price", "spotprice", "spot_price", "midprice", "mid_price"),
+    "exchange": ("exchange", "venue", "exchange_name"),
+    "contract": ("contract", "contract_id", "market_id", "instrument_id"),
+    "symbol": ("symbol", "instrument", "pair", "ticker"),
+    "side": ("side", "option_type", "position_side"),
+    "instrument_type": ("instrument_type", "market_type", "asset_type"),
+    "event_time": ("occurred_at_ms", "signal_time", "timestamp_ms", "event_time"),
     "bid": ("bid", "bestbid", "best_bid", "bidprice", "bid_price"),
     "ask": ("ask", "bestask", "best_ask", "askprice", "ask_price"),
     "open_interest": ("openinterest", "open_interest", "oi", "totaloi", "total_oi", "openinterestusd", "open_interest_usd"),
@@ -34,7 +40,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "funding_rate": ("fundingrate", "funding_rate", "currentfundingrate", "current_funding_rate"),
     "futures_volume": ("futuresvolume", "futures_volume", "volume24h", "volume_24h", "tradingvolume", "trading_volume"),
     "long_short_ratio": ("longshortratio", "long_short_ratio", "lsratio", "ls_ratio"),
-    "sentiment_score": ("sentimentscore", "sentiment_score", "feargreed", "fear_greed", "fearandgreed", "fear_and_greed", "score"),
+    "sentiment_score": ("sentimentscore", "sentiment_score", "feargreed", "fear_greed", "fearandgreed", "fear_and_greed", "feargreedscore", "fear_greed_score", "score"),
     "sentiment_label": ("sentimentlabel", "sentiment_label", "mood", "marketmood", "market_mood", "label"),
     "direction": ("direction", "signal", "overallreading", "overall_reading", "bias", "trend"),
     "entry": ("entry", "entryprice", "entry_price", "entrylevel", "entry_level"),
@@ -59,7 +65,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "vah": ("vah", "valueareahigh", "value_area_high"),
     "val": ("val", "valuearealow", "value_area_low"),
     "vwap": ("vwap", "volumeweightedaverageprice", "volume_weighted_average_price"),
-    "as_of": ("asof", "as_of", "timestamp", "updatedat", "updated_at", "lastupdated", "last_updated", "createdat", "created_at"),
+    "as_of": ("asof", "as_of", "as_of_ms", "timestamp", "updatedat", "updated_at", "lastupdated", "last_updated", "createdat", "created_at"),
     "timeframe": ("timeframe", "time_frame", "interval", "period"),
     "forecast_horizon": ("forecasthorizon", "forecast_horizon", "horizon"),
     "confidence_level": ("confidence", "confidencelevel", "confidence_level", "probability"),
@@ -253,6 +259,7 @@ async def capture_public_page(browser: Any, source: dict[str, Any]) -> dict[str,
                 page_record["challenge_detected"] = True
             if re.search(r"(?i)\b(sign in to continue|log in to view|members only|subscribe to unlock)\b", combined) and len(body_text) < 2500:
                 page_record["possible_login_gate"] = True
+                pages_blocked += 1
         except Exception as exc:
             page_record["error_type"] = type(exc).__name__
             page_record["error"] = str(exc)[:300]
