@@ -36,11 +36,12 @@ jobs:
           cache: pip
           cache-dependency-path: research_harvester/requirements.txt
 
-      - name: Install harvester dependencies
+      - name: Install harvester Python dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r research_harvester/requirements.txt
-          python -m playwright install --with-deps chromium
+          python -m pip install --disable-pip-version-check --retries 5 --timeout 30 -r research_harvester/requirements.txt
+
+      - name: Install Chromium browser
+        run: python -m playwright install chromium
 
       - name: Check harvester syntax and unit tests
         run: |
