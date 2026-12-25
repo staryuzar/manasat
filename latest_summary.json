@@ -1,0 +1,2488 @@
+{
+  "schema_version": "1.0",
+  "snapshot_id": "28569c5f-bc02-437c-972e-1f8aef903597",
+  "project": "PlatformsApp",
+  "generated_at_utc": "2026-12-25T23:23:15.146Z",
+  "expires_at_utc": "2026-12-25T23:23:45.146Z",
+  "ttl_seconds": 30,
+  "purpose": "Research summary only. Not a trade execution instruction.",
+  "source_count": 12,
+  "eligible_source_count": 7,
+  "status_counts": {
+    "paid_api_disabled": 1,
+    "public_text_metrics_captured": 3,
+    "structured_market_data_captured": 4,
+    "public_page_text_only_no_usable_metrics": 4
+  },
+  "markets": {
+    "BTC": [
+      {
+        "source_id": "newhedge",
+        "provider": "Newhedge Derivatives Hub",
+        "market": "BTC_PERPETUAL_AND_OPTIONS",
+        "role": "derivatives_positioning",
+        "tier": "A",
+        "status": "paid_api_disabled",
+        "transport_status": "paid_api_disabled",
+        "captured_at_utc": "2026-12-25T23:22:59Z",
+        "freshness_class": "paid API; refresh cadence depends on selected dataset",
+        "instrument_scope": "BTC perpetual/options; paid API opt-in only",
+        "capture_mode": "not_requested",
+        "metrics": [],
+        "quality": {
+          "usable_metric_count": 0,
+          "has_instrument_relevant_metrics": false,
+          "downstream_eligible": false
+        },
+        "pages": [],
+        "notes": "Paid add-on on Advanced plan; official docs list $149/month or $119/month billed yearly. Each successful dataset response consumes one monthly allowance unit. Default is one funding-contracts request, manual opt-in only."
+      },
+      {
+        "source_id": "fmchart",
+        "provider": "FMchart BTC Futures",
+        "market": "BTC_PERPETUAL",
+        "role": "open_interest_funding_volume",
+        "tier": "A",
+        "status": "public_text_metrics_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:22:59Z",
+        "source_as_of_hint": "2026-12-25T23:15:00Z",
+        "freshness_class": "site states 5-minute updates; parsed publication timestamp retained",
+        "instrument_scope": "BTC perpetual; aggregates across the provider's tracked exchanges",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "open_interest",
+            "raw_key": "BTC perpetual open interest",
+            "value": 14460000000.0,
+            "json_path": "visible_text.open_interest",
+            "evidence": "regex_visible_text",
+            "unit": "USD"
+          },
+          {
+            "field": "open_interest_change",
+            "raw_key": "24h change",
+            "value": 6.34,
+            "json_path": "visible_text.open_interest_change",
+            "evidence": "regex_visible_text",
+            "unit": "percent_24h"
+          },
+          {
+            "field": "tracked_exchanges",
+            "raw_key": "tracked exchanges",
+            "value": 15,
+            "json_path": "visible_text.tracked_exchanges",
+            "evidence": "regex_visible_text",
+            "unit": "count"
+          },
+          {
+            "field": "futures_volume",
+            "raw_key": "24h futures volume",
+            "value": 43240000000.0,
+            "json_path": "visible_text.futures_volume",
+            "evidence": "regex_visible_text",
+            "unit": "USD_24h"
+          },
+          {
+            "field": "funding_rate",
+            "raw_key": "OI-weighted funding rate",
+            "value": 0.0059,
+            "json_path": "visible_text.funding_rate",
+            "evidence": "regex_visible_text",
+            "unit": "percent_per_8h"
+          },
+          {
+            "field": "long_short_ratio",
+            "raw_key": "Binance account long/short ratio",
+            "value": 1.45,
+            "json_path": "visible_text.long_short_ratio",
+            "evidence": "regex_visible_text",
+            "unit": "ratio"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 6,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://fmchart.com/derivatives/futures/bitcoin/",
+            "final_url": "https://fmchart.com/derivatives/futures/bitcoin/",
+            "http_status": 200,
+            "title": "Bitcoin (BTC) Futures: OI, Volume & Funding | FMchart"
+          }
+        ],
+        "notes": "Public page reports market-wide aggregates over the exchanges it tracks, not the entire market. Preserve its methodology and per-exchange scope."
+      },
+      {
+        "source_id": "sentideck",
+        "provider": "Sentideck",
+        "market": "BTC_AND_CRYPTO",
+        "role": "news_social_sentiment_and_liquidation_context",
+        "tier": "A",
+        "status": "structured_market_data_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:22:59Z",
+        "source_as_of_hint": null,
+        "freshness_class": "endpoint-specific; source timestamps retained when exposed",
+        "instrument_scope": "BTC-specific price/bias and BTC options context where exposed",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "symbol",
+            "raw_key": "symbol",
+            "value": "BTC",
+            "json_path": "$.coins[0].symbol",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "price",
+            "raw_key": "price",
+            "value": 49993.47198466777,
+            "json_path": "$.coins[0].price",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "volatility_skew",
+            "raw_key": "skew",
+            "value": 8.45,
+            "json_path": "$.optionsSkew.skew",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "implied_volatility",
+            "raw_key": "atmIv",
+            "value": 56.6,
+            "json_path": "$.optionsSkew.atmIv",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "basis",
+            "raw_key": "basisPct",
+            "value": 0.555,
+            "json_path": "$.v3.basisPct",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "as_of",
+            "raw_key": "asOf",
+            "value": 1798236000000,
+            "json_path": "$.v3.asOf",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "bias",
+            "value": "FLAT",
+            "json_path": "$.bias",
+            "evidence": "json_key_match"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 7,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://sentideck.com/",
+            "final_url": "https://sentideck.com/",
+            "http_status": 200,
+            "title": "Sentideck — Live Crypto Sentiment Dashboard"
+          }
+        ],
+        "notes": "Sentiment/context, not a standalone price forecast. Dashboard data may be loaded dynamically or may require a user session for some panels."
+      },
+      {
+        "source_id": "cfgi",
+        "provider": "CFGI Bitcoin Fear & Greed",
+        "market": "BTC",
+        "role": "15m_sentiment_index",
+        "tier": "A",
+        "status": "public_text_metrics_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:22:59Z",
+        "source_as_of_hint": "2026-12-25T23:10:00Z",
+        "freshness_class": "site states 15-minute updates",
+        "instrument_scope": "Bitcoin Fear & Greed sentiment, by 1D/4H/1H/15M timeframe",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "sentiment_score",
+            "raw_key": "CFGI Bitcoin Fear & Greed score",
+            "value": 55,
+            "json_path": "visible_text.1d.score",
+            "evidence": "regex_visible_text",
+            "unit": "0_to_100",
+            "timeframe": "1d"
+          },
+          {
+            "field": "sentiment_label",
+            "raw_key": "CFGI Bitcoin Fear & Greed label",
+            "value": "Neutral",
+            "json_path": "visible_text.1d.label",
+            "evidence": "regex_visible_text",
+            "timeframe": "1d"
+          },
+          {
+            "field": "sentiment_score",
+            "raw_key": "CFGI Bitcoin Fear & Greed score",
+            "value": 54,
+            "json_path": "visible_text.4h.score",
+            "evidence": "regex_visible_text",
+            "unit": "0_to_100",
+            "timeframe": "4h"
+          },
+          {
+            "field": "sentiment_label",
+            "raw_key": "CFGI Bitcoin Fear & Greed label",
+            "value": "Neutral",
+            "json_path": "visible_text.4h.label",
+            "evidence": "regex_visible_text",
+            "timeframe": "4h"
+          },
+          {
+            "field": "sentiment_score",
+            "raw_key": "CFGI Bitcoin Fear & Greed score",
+            "value": 61,
+            "json_path": "visible_text.1h.score",
+            "evidence": "regex_visible_text",
+            "unit": "0_to_100",
+            "timeframe": "1h"
+          },
+          {
+            "field": "sentiment_label",
+            "raw_key": "CFGI Bitcoin Fear & Greed label",
+            "value": "Greed",
+            "json_path": "visible_text.1h.label",
+            "evidence": "regex_visible_text",
+            "timeframe": "1h"
+          },
+          {
+            "field": "sentiment_score",
+            "raw_key": "CFGI Bitcoin Fear & Greed score",
+            "value": 61,
+            "json_path": "visible_text.15m.score",
+            "evidence": "regex_visible_text",
+            "unit": "0_to_100",
+            "timeframe": "15m"
+          },
+          {
+            "field": "sentiment_label",
+            "raw_key": "CFGI Bitcoin Fear & Greed label",
+            "value": "Greed",
+            "json_path": "visible_text.15m.label",
+            "evidence": "regex_visible_text",
+            "timeframe": "15m"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 8,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://cfgi.io/bitcoin-fear-greed-index/",
+            "final_url": "https://cfgi.io/bitcoin-fear-greed-index/",
+            "http_status": 200,
+            "title": "Bitcoin Fear and Greed Index Today: 55 (Neutral)"
+          }
+        ],
+        "notes": "A 15-minute sentiment index. It is a context feature, not an entry trigger or a probability of price direction."
+      },
+      {
+        "source_id": "cryptosignalapp",
+        "provider": "CryptoSignalAPP BTC Technical Analysis",
+        "market": "BTC",
+        "role": "multi_timeframe_technical_summary",
+        "tier": "A",
+        "status": "public_text_metrics_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:02Z",
+        "source_as_of_hint": "2026-12-25T22:25:00Z",
+        "freshness_class": "site states hourly updates; broad crypto basket, not BTC-only",
+        "instrument_scope": "Broad crypto market breadth across many coins; not a BTC-only signal",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "crypto_assets_analysed",
+            "raw_key": "coins analysed",
+            "value": 612,
+            "json_path": "visible_text.market_breadth.assets",
+            "evidence": "regex_visible_text",
+            "unit": "count"
+          },
+          {
+            "field": "crypto_market_average_score",
+            "raw_key": "average score",
+            "value": 47.0,
+            "json_path": "visible_text.market_breadth.average_score",
+            "evidence": "regex_visible_text",
+            "unit": "0_to_100"
+          },
+          {
+            "field": "crypto_market_sentiment",
+            "raw_key": "market sentiment",
+            "value": "Mixed",
+            "json_path": "visible_text.market_breadth.sentiment",
+            "evidence": "regex_visible_text"
+          },
+          {
+            "field": "crypto_bullish_share",
+            "raw_key": "crypto_bullish_share",
+            "value": 33,
+            "json_path": "visible_text.market_breadth.crypto_bullish_share",
+            "evidence": "regex_visible_text",
+            "unit": "percent"
+          },
+          {
+            "field": "crypto_bearish_share",
+            "raw_key": "crypto_bearish_share",
+            "value": 39,
+            "json_path": "visible_text.market_breadth.crypto_bearish_share",
+            "evidence": "regex_visible_text",
+            "unit": "percent"
+          },
+          {
+            "field": "buy_readings",
+            "raw_key": "BUY readings",
+            "value": 199,
+            "json_path": "visible_text.market_breadth.buy_readings",
+            "evidence": "regex_visible_text",
+            "unit": "count"
+          },
+          {
+            "field": "neutral_readings",
+            "raw_key": "NEUTRAL readings",
+            "value": 172,
+            "json_path": "visible_text.market_breadth.neutral_readings",
+            "evidence": "regex_visible_text",
+            "unit": "count"
+          },
+          {
+            "field": "sell_readings",
+            "raw_key": "SELL readings",
+            "value": 241,
+            "json_path": "visible_text.market_breadth.sell_readings",
+            "evidence": "regex_visible_text",
+            "unit": "count"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 8,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://cryptosignalapp.com/analysis",
+            "final_url": "https://cryptosignalapp.com/analysis",
+            "http_status": 200,
+            "title": "Crypto Technical Analysis - Real-Time Buy/Sell Signals | CryptoSignalAPP",
+            "source_as_of_hint": "Dec 25, 2026, 10:25 PM UTC"
+          }
+        ],
+        "notes": "Official page lists 5m and 15m among its analysis timeframes, refreshed hourly. It reports indicator readings, not a guaranteed or independent future-price prediction."
+      },
+      {
+        "source_id": "gt3ai",
+        "provider": "GT3 AI",
+        "market": "BTC_SPOT_AND_DERIVATIVES",
+        "role": "probabilistic_price_ranges_and_orderflow_forecast",
+        "tier": "A",
+        "status": "public_page_text_only_no_usable_metrics",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:03Z",
+        "source_as_of_hint": null,
+        "freshness_class": "not established from public capture",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [],
+        "quality": {
+          "usable_metric_count": 0,
+          "has_instrument_relevant_metrics": false,
+          "downstream_eligible": false
+        },
+        "pages": [
+          {
+            "requested_url": "https://gt3ai.com/",
+            "final_url": "https://gt3ai.com/",
+            "http_status": 200,
+            "title": "GT3 AI"
+          }
+        ],
+        "notes": "Research indicates 4H-to-1D forecasts, not M1/M5/M15. Do not infer short-term signals from longer-horizon ranges. Do not attempt to bypass sign-in or anti-bot controls. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+      },
+      {
+        "source_id": "blockscholes",
+        "provider": "Block Scholes",
+        "market": "BTC_DERIVATIVES",
+        "role": "options_volatility_surface_skew_greeks_and_forward_curve",
+        "tier": "A",
+        "status": "public_page_text_only_no_usable_metrics",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:03Z",
+        "source_as_of_hint": null,
+        "freshness_class": "public page only; structured streaming requires separate access",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [],
+        "quality": {
+          "usable_metric_count": 0,
+          "has_instrument_relevant_metrics": false,
+          "downstream_eligible": false
+        },
+        "pages": [
+          {
+            "requested_url": "https://www.blockscholes.com/analytics/market-data",
+            "final_url": "https://www.blockscholes.com/analytics/market-data",
+            "http_status": 200,
+            "title": "Aggregated Crypto Derivatives Market Data | Block Scholes"
+          },
+          {
+            "requested_url": "https://www.blockscholes.com/analytics",
+            "final_url": "https://www.blockscholes.com/analytics",
+            "http_status": 200,
+            "title": "Crypto Derivatives Data & Analytics | Block Scholes"
+          }
+        ],
+        "notes": "Public market-data page shows normalized spot, perpetual, futures and options snapshots from 30+ sources; full tick-level streaming/API data requires a data agreement or plan. This workflow captures only public pages. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+      },
+      {
+        "source_id": "gofxai",
+        "provider": "GOFX AI",
+        "market": "XAUUSD_AND_BTCUSD",
+        "role": "published_signal_history_and_results",
+        "tier": "A",
+        "status": "public_page_text_only_no_usable_metrics",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:06Z",
+        "source_as_of_hint": null,
+        "freshness_class": "public transparency page only; no signal history observed in this capture",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [],
+        "quality": {
+          "usable_metric_count": 0,
+          "has_instrument_relevant_metrics": false,
+          "downstream_eligible": false
+        },
+        "pages": [
+          {
+            "requested_url": "https://www.gofxai.com/transparency",
+            "final_url": "https://www.gofxai.com/transparency",
+            "http_status": 200,
+            "title": "Our results & transparency - every GOFX AI signal, in full view | GOFX AI"
+          }
+        ],
+        "notes": "Public closed-signal history publishes wins and losses, entry/stop/target and outcomes. Keep BTC points and gold pips separate; never read aggregate win rate as guaranteed future performance. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+      },
+      {
+        "source_id": "icc_terminal",
+        "provider": "ICC Charts (ICC Terminal product)",
+        "market": "XAUUSD_AND_BTC",
+        "role": "live_chart_ict_models_fvg_order_blocks_liquidity",
+        "tier": "A",
+        "status": "public_page_text_only_no_usable_metrics",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:10Z",
+        "source_as_of_hint": null,
+        "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [],
+        "quality": {
+          "usable_metric_count": 0,
+          "has_instrument_relevant_metrics": false,
+          "downstream_eligible": false
+        },
+        "pages": [
+          {
+            "requested_url": "https://chart.iccterminal.trade/",
+            "final_url": "https://chart.iccterminal.trade/",
+            "http_status": 200,
+            "title": "ICC Charts: trading charts, rule-based models and education"
+          }
+        ],
+        "notes": "Verified public product is ICC Charts: browser charts for forex, gold, indices and crypto with FVG, order blocks, liquidity, killzones and 25 rule-based models. Do not assume it is an institutional COT or centralized CME order-flow source. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+      }
+    ],
+    "XAUUSD": [
+      {
+        "source_id": "akorderflow",
+        "provider": "AK Order Flow",
+        "market": "XAUUSD_AND_COMEX_GC",
+        "role": "gold_volume_profile_gc_basis_and_test_signals",
+        "tier": "A",
+        "status": "structured_market_data_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:05Z",
+        "source_as_of_hint": null,
+        "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
+        "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "live",
+            "json_path": "$.status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "basis",
+            "raw_key": "basis",
+            "value": -14.98,
+            "json_path": "$.basis",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "live",
+            "json_path": "$.status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "basis",
+            "raw_key": "basis",
+            "value": -14.98,
+            "json_path": "$.basis",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "TP2",
+            "json_path": "$.closed[0].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[1].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[2].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[2].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[2].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[3].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[3].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[3].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[4].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[4].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[4].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[5].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[5].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[5].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[6].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[6].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[6].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[7].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[7].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[7].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[8].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[8].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "TP1+BE",
+            "json_path": "$.closed[8].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[9].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[9].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[9].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[10].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[10].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "TP1+BE",
+            "json_path": "$.closed[10].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[11].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[11].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "TP2",
+            "json_path": "$.closed[11].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[12].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[12].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "symbol",
+            "raw_key": "symbol",
+            "value": "XAUUSD",
+            "json_path": "$.symbol",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3707.32,
+            "json_path": "$.rows[0].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3710.55,
+            "json_path": "$.rows[0].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "sl",
+            "json_path": "$.rows[0].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.rows[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.rows[1].side",
+            "evidence": "json_key_match"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 71,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://akorderflow.com/method/",
+            "final_url": "https://akorderflow.com/method/",
+            "http_status": 200,
+            "title": "Our Method: Gold Data Sources, Volume Profile"
+          },
+          {
+            "requested_url": "https://akorderflow.com/signals/",
+            "final_url": "https://akorderflow.com/signals/",
+            "http_status": 200,
+            "title": "Gold Signals Track Record (XAUUSD): Every Free Test Signal"
+          }
+        ],
+        "notes": "GC futures volume and broker XAUUSD are different instruments. Preserve the measured basis; never label GC volume or order book as a global XAUUSD spot order book."
+      },
+      {
+        "source_id": "gofxai",
+        "provider": "GOFX AI",
+        "market": "XAUUSD_AND_BTCUSD",
+        "role": "published_signal_history_and_results",
+        "tier": "A",
+        "status": "public_page_text_only_no_usable_metrics",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:06Z",
+        "source_as_of_hint": null,
+        "freshness_class": "public transparency page only; no signal history observed in this capture",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [],
+        "quality": {
+          "usable_metric_count": 0,
+          "has_instrument_relevant_metrics": false,
+          "downstream_eligible": false
+        },
+        "pages": [
+          {
+            "requested_url": "https://www.gofxai.com/transparency",
+            "final_url": "https://www.gofxai.com/transparency",
+            "http_status": 200,
+            "title": "Our results & transparency - every GOFX AI signal, in full view | GOFX AI"
+          }
+        ],
+        "notes": "Public closed-signal history publishes wins and losses, entry/stop/target and outcomes. Keep BTC points and gold pips separate; never read aggregate win rate as guaranteed future performance. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+      },
+      {
+        "source_id": "xauusdglobal",
+        "provider": "XAUUSDGlobal Pro Terminal",
+        "market": "XAUUSD_AND_COMEX_GC",
+        "role": "gold_institutional_context_cot_etf_curve",
+        "tier": "A",
+        "status": "structured_market_data_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:09Z",
+        "source_as_of_hint": null,
+        "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
+        "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "price",
+            "raw_key": "price",
+            "value": 3636.99,
+            "json_path": "$.last.price",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "symbol",
+            "raw_key": "symbol",
+            "value": "XAU",
+            "json_path": "$.symbol",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "as_of",
+            "raw_key": "updatedAt",
+            "value": "2026-12-25T23:22:42Z",
+            "json_path": "$.updatedAt",
+            "evidence": "json_key_match"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 3,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://www.xauusdglobal.com/pro/",
+            "final_url": "https://www.xauusdglobal.com/pro/",
+            "http_status": 200,
+            "title": "Gold Market Data Dashboard: COT, ETF Flows, Futures Curve"
+          }
+        ],
+        "notes": "Mostly context data with mixed cadences: futures/volume hourly to several times daily, COT weekly, ETF daily and central-bank data monthly. Never vote as an M1/M5 signal."
+      },
+      {
+        "source_id": "icc_terminal",
+        "provider": "ICC Charts (ICC Terminal product)",
+        "market": "XAUUSD_AND_BTC",
+        "role": "live_chart_ict_models_fvg_order_blocks_liquidity",
+        "tier": "A",
+        "status": "public_page_text_only_no_usable_metrics",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:10Z",
+        "source_as_of_hint": null,
+        "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [],
+        "quality": {
+          "usable_metric_count": 0,
+          "has_instrument_relevant_metrics": false,
+          "downstream_eligible": false
+        },
+        "pages": [
+          {
+            "requested_url": "https://chart.iccterminal.trade/",
+            "final_url": "https://chart.iccterminal.trade/",
+            "http_status": 200,
+            "title": "ICC Charts: trading charts, rule-based models and education"
+          }
+        ],
+        "notes": "Verified public product is ICC Charts: browser charts for forex, gold, indices and crypto with FVG, order blocks, liquidity, killzones and 25 rule-based models. Do not assume it is an institutional COT or centralized CME order-flow source. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+      },
+      {
+        "source_id": "levelengine",
+        "provider": "LevelEngine Gold Signals",
+        "market": "XAUUSD",
+        "role": "daily_h4_h1_directional_levels",
+        "tier": "A",
+        "status": "structured_market_data_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:11Z",
+        "source_as_of_hint": null,
+        "freshness_class": "D1 levels; not an intraday M1/M5/M15 source",
+        "instrument_scope": "XAUUSD daily directional levels (D1), not an M1/M5/M15 signal",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "symbol",
+            "raw_key": "symbol",
+            "value": "XAUUSD",
+            "json_path": "$.symbol",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "timeframe",
+            "raw_key": "timeframe",
+            "value": "D1",
+            "json_path": "$.timeframe",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "buy_above",
+            "raw_key": "buy_above",
+            "value": 3629.05,
+            "json_path": "$.buy_above",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "sell_below",
+            "raw_key": "sell_below",
+            "value": 3622.19,
+            "json_path": "$.sell_below",
+            "evidence": "json_key_match"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 4,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://levelengine.ai/gold-signals",
+            "final_url": "https://levelengine.ai/gold-signals",
+            "http_status": 200,
+            "title": "Free XAUUSD Signals Live Today: AI Gold Levels | LevelEngine"
+          }
+        ],
+        "notes": "Published horizons are D1/H4/H1, recomputed on candle close. Not a source for M1/M5 predictions; retain each timeframe independently."
+      }
+    ],
+    "COMEX_GC_MGC": [
+      {
+        "source_id": "akorderflow",
+        "provider": "AK Order Flow",
+        "market": "XAUUSD_AND_COMEX_GC",
+        "role": "gold_volume_profile_gc_basis_and_test_signals",
+        "tier": "A",
+        "status": "structured_market_data_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:05Z",
+        "source_as_of_hint": null,
+        "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
+        "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "live",
+            "json_path": "$.status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "basis",
+            "raw_key": "basis",
+            "value": -14.98,
+            "json_path": "$.basis",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "live",
+            "json_path": "$.status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "basis",
+            "raw_key": "basis",
+            "value": -14.98,
+            "json_path": "$.basis",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "TP2",
+            "json_path": "$.closed[0].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[1].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[2].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[2].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[2].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[3].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[3].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[3].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[4].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[4].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[4].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[5].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[5].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[5].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[6].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[6].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[6].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[7].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[7].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[7].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[8].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[8].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "TP1+BE",
+            "json_path": "$.closed[8].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.closed[9].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.closed[9].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "SL",
+            "json_path": "$.closed[9].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[10].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[10].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "TP1+BE",
+            "json_path": "$.closed[10].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[11].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[11].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "TP2",
+            "json_path": "$.closed[11].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.closed[12].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.closed[12].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "symbol",
+            "raw_key": "symbol",
+            "value": "XAUUSD",
+            "json_path": "$.symbol",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3707.32,
+            "json_path": "$.rows[0].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3710.55,
+            "json_path": "$.rows[0].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "sl",
+            "json_path": "$.rows[0].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.rows[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.rows[1].side",
+            "evidence": "json_key_match"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 71,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://akorderflow.com/method/",
+            "final_url": "https://akorderflow.com/method/",
+            "http_status": 200,
+            "title": "Our Method: Gold Data Sources, Volume Profile"
+          },
+          {
+            "requested_url": "https://akorderflow.com/signals/",
+            "final_url": "https://akorderflow.com/signals/",
+            "http_status": 200,
+            "title": "Gold Signals Track Record (XAUUSD): Every Free Test Signal"
+          }
+        ],
+        "notes": "GC futures volume and broker XAUUSD are different instruments. Preserve the measured basis; never label GC volume or order book as a global XAUUSD spot order book."
+      },
+      {
+        "source_id": "xauusdglobal",
+        "provider": "XAUUSDGlobal Pro Terminal",
+        "market": "XAUUSD_AND_COMEX_GC",
+        "role": "gold_institutional_context_cot_etf_curve",
+        "tier": "A",
+        "status": "structured_market_data_captured",
+        "transport_status": "captured_public_page",
+        "captured_at_utc": "2026-12-25T23:23:09Z",
+        "source_as_of_hint": null,
+        "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
+        "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
+        "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+        "metrics": [
+          {
+            "field": "price",
+            "raw_key": "price",
+            "value": 3636.99,
+            "json_path": "$.last.price",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "symbol",
+            "raw_key": "symbol",
+            "value": "XAU",
+            "json_path": "$.symbol",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "as_of",
+            "raw_key": "updatedAt",
+            "value": "2026-12-25T23:22:42Z",
+            "json_path": "$.updatedAt",
+            "evidence": "json_key_match"
+          }
+        ],
+        "quality": {
+          "usable_metric_count": 3,
+          "has_instrument_relevant_metrics": true,
+          "downstream_eligible": true
+        },
+        "pages": [
+          {
+            "requested_url": "https://www.xauusdglobal.com/pro/",
+            "final_url": "https://www.xauusdglobal.com/pro/",
+            "http_status": 200,
+            "title": "Gold Market Data Dashboard: COT, ETF Flows, Futures Curve"
+          }
+        ],
+        "notes": "Mostly context data with mixed cadences: futures/volume hourly to several times daily, COT weekly, ETF daily and central-bank data monthly. Never vote as an M1/M5 signal."
+      }
+    ],
+    "OTHER": []
+  },
+  "sources": [
+    {
+      "source_id": "newhedge",
+      "provider": "Newhedge Derivatives Hub",
+      "market": "BTC_PERPETUAL_AND_OPTIONS",
+      "role": "derivatives_positioning",
+      "tier": "A",
+      "status": "paid_api_disabled",
+      "transport_status": "paid_api_disabled",
+      "captured_at_utc": "2026-12-25T23:22:59Z",
+      "freshness_class": "paid API; refresh cadence depends on selected dataset",
+      "instrument_scope": "BTC perpetual/options; paid API opt-in only",
+      "capture_mode": "not_requested",
+      "metrics": [],
+      "quality": {
+        "usable_metric_count": 0,
+        "has_instrument_relevant_metrics": false,
+        "downstream_eligible": false
+      },
+      "pages": [],
+      "notes": "Paid add-on on Advanced plan; official docs list $149/month or $119/month billed yearly. Each successful dataset response consumes one monthly allowance unit. Default is one funding-contracts request, manual opt-in only."
+    },
+    {
+      "source_id": "fmchart",
+      "provider": "FMchart BTC Futures",
+      "market": "BTC_PERPETUAL",
+      "role": "open_interest_funding_volume",
+      "tier": "A",
+      "status": "public_text_metrics_captured",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:22:59Z",
+      "source_as_of_hint": "2026-12-25T23:15:00Z",
+      "freshness_class": "site states 5-minute updates; parsed publication timestamp retained",
+      "instrument_scope": "BTC perpetual; aggregates across the provider's tracked exchanges",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [
+        {
+          "field": "open_interest",
+          "raw_key": "BTC perpetual open interest",
+          "value": 14460000000.0,
+          "json_path": "visible_text.open_interest",
+          "evidence": "regex_visible_text",
+          "unit": "USD"
+        },
+        {
+          "field": "open_interest_change",
+          "raw_key": "24h change",
+          "value": 6.34,
+          "json_path": "visible_text.open_interest_change",
+          "evidence": "regex_visible_text",
+          "unit": "percent_24h"
+        },
+        {
+          "field": "tracked_exchanges",
+          "raw_key": "tracked exchanges",
+          "value": 15,
+          "json_path": "visible_text.tracked_exchanges",
+          "evidence": "regex_visible_text",
+          "unit": "count"
+        },
+        {
+          "field": "futures_volume",
+          "raw_key": "24h futures volume",
+          "value": 43240000000.0,
+          "json_path": "visible_text.futures_volume",
+          "evidence": "regex_visible_text",
+          "unit": "USD_24h"
+        },
+        {
+          "field": "funding_rate",
+          "raw_key": "OI-weighted funding rate",
+          "value": 0.0059,
+          "json_path": "visible_text.funding_rate",
+          "evidence": "regex_visible_text",
+          "unit": "percent_per_8h"
+        },
+        {
+          "field": "long_short_ratio",
+          "raw_key": "Binance account long/short ratio",
+          "value": 1.45,
+          "json_path": "visible_text.long_short_ratio",
+          "evidence": "regex_visible_text",
+          "unit": "ratio"
+        }
+      ],
+      "quality": {
+        "usable_metric_count": 6,
+        "has_instrument_relevant_metrics": true,
+        "downstream_eligible": true
+      },
+      "pages": [
+        {
+          "requested_url": "https://fmchart.com/derivatives/futures/bitcoin/",
+          "final_url": "https://fmchart.com/derivatives/futures/bitcoin/",
+          "http_status": 200,
+          "title": "Bitcoin (BTC) Futures: OI, Volume & Funding | FMchart"
+        }
+      ],
+      "notes": "Public page reports market-wide aggregates over the exchanges it tracks, not the entire market. Preserve its methodology and per-exchange scope."
+    },
+    {
+      "source_id": "sentideck",
+      "provider": "Sentideck",
+      "market": "BTC_AND_CRYPTO",
+      "role": "news_social_sentiment_and_liquidation_context",
+      "tier": "A",
+      "status": "structured_market_data_captured",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:22:59Z",
+      "source_as_of_hint": null,
+      "freshness_class": "endpoint-specific; source timestamps retained when exposed",
+      "instrument_scope": "BTC-specific price/bias and BTC options context where exposed",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [
+        {
+          "field": "symbol",
+          "raw_key": "symbol",
+          "value": "BTC",
+          "json_path": "$.coins[0].symbol",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "price",
+          "raw_key": "price",
+          "value": 49993.47198466777,
+          "json_path": "$.coins[0].price",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "volatility_skew",
+          "raw_key": "skew",
+          "value": 8.45,
+          "json_path": "$.optionsSkew.skew",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "implied_volatility",
+          "raw_key": "atmIv",
+          "value": 56.6,
+          "json_path": "$.optionsSkew.atmIv",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "basis",
+          "raw_key": "basisPct",
+          "value": 0.555,
+          "json_path": "$.v3.basisPct",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "as_of",
+          "raw_key": "asOf",
+          "value": 1798236000000,
+          "json_path": "$.v3.asOf",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "bias",
+          "value": "FLAT",
+          "json_path": "$.bias",
+          "evidence": "json_key_match"
+        }
+      ],
+      "quality": {
+        "usable_metric_count": 7,
+        "has_instrument_relevant_metrics": true,
+        "downstream_eligible": true
+      },
+      "pages": [
+        {
+          "requested_url": "https://sentideck.com/",
+          "final_url": "https://sentideck.com/",
+          "http_status": 200,
+          "title": "Sentideck — Live Crypto Sentiment Dashboard"
+        }
+      ],
+      "notes": "Sentiment/context, not a standalone price forecast. Dashboard data may be loaded dynamically or may require a user session for some panels."
+    },
+    {
+      "source_id": "cfgi",
+      "provider": "CFGI Bitcoin Fear & Greed",
+      "market": "BTC",
+      "role": "15m_sentiment_index",
+      "tier": "A",
+      "status": "public_text_metrics_captured",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:22:59Z",
+      "source_as_of_hint": "2026-12-25T23:10:00Z",
+      "freshness_class": "site states 15-minute updates",
+      "instrument_scope": "Bitcoin Fear & Greed sentiment, by 1D/4H/1H/15M timeframe",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [
+        {
+          "field": "sentiment_score",
+          "raw_key": "CFGI Bitcoin Fear & Greed score",
+          "value": 55,
+          "json_path": "visible_text.1d.score",
+          "evidence": "regex_visible_text",
+          "unit": "0_to_100",
+          "timeframe": "1d"
+        },
+        {
+          "field": "sentiment_label",
+          "raw_key": "CFGI Bitcoin Fear & Greed label",
+          "value": "Neutral",
+          "json_path": "visible_text.1d.label",
+          "evidence": "regex_visible_text",
+          "timeframe": "1d"
+        },
+        {
+          "field": "sentiment_score",
+          "raw_key": "CFGI Bitcoin Fear & Greed score",
+          "value": 54,
+          "json_path": "visible_text.4h.score",
+          "evidence": "regex_visible_text",
+          "unit": "0_to_100",
+          "timeframe": "4h"
+        },
+        {
+          "field": "sentiment_label",
+          "raw_key": "CFGI Bitcoin Fear & Greed label",
+          "value": "Neutral",
+          "json_path": "visible_text.4h.label",
+          "evidence": "regex_visible_text",
+          "timeframe": "4h"
+        },
+        {
+          "field": "sentiment_score",
+          "raw_key": "CFGI Bitcoin Fear & Greed score",
+          "value": 61,
+          "json_path": "visible_text.1h.score",
+          "evidence": "regex_visible_text",
+          "unit": "0_to_100",
+          "timeframe": "1h"
+        },
+        {
+          "field": "sentiment_label",
+          "raw_key": "CFGI Bitcoin Fear & Greed label",
+          "value": "Greed",
+          "json_path": "visible_text.1h.label",
+          "evidence": "regex_visible_text",
+          "timeframe": "1h"
+        },
+        {
+          "field": "sentiment_score",
+          "raw_key": "CFGI Bitcoin Fear & Greed score",
+          "value": 61,
+          "json_path": "visible_text.15m.score",
+          "evidence": "regex_visible_text",
+          "unit": "0_to_100",
+          "timeframe": "15m"
+        },
+        {
+          "field": "sentiment_label",
+          "raw_key": "CFGI Bitcoin Fear & Greed label",
+          "value": "Greed",
+          "json_path": "visible_text.15m.label",
+          "evidence": "regex_visible_text",
+          "timeframe": "15m"
+        }
+      ],
+      "quality": {
+        "usable_metric_count": 8,
+        "has_instrument_relevant_metrics": true,
+        "downstream_eligible": true
+      },
+      "pages": [
+        {
+          "requested_url": "https://cfgi.io/bitcoin-fear-greed-index/",
+          "final_url": "https://cfgi.io/bitcoin-fear-greed-index/",
+          "http_status": 200,
+          "title": "Bitcoin Fear and Greed Index Today: 55 (Neutral)"
+        }
+      ],
+      "notes": "A 15-minute sentiment index. It is a context feature, not an entry trigger or a probability of price direction."
+    },
+    {
+      "source_id": "cryptosignalapp",
+      "provider": "CryptoSignalAPP BTC Technical Analysis",
+      "market": "BTC",
+      "role": "multi_timeframe_technical_summary",
+      "tier": "A",
+      "status": "public_text_metrics_captured",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:23:02Z",
+      "source_as_of_hint": "2026-12-25T22:25:00Z",
+      "freshness_class": "site states hourly updates; broad crypto basket, not BTC-only",
+      "instrument_scope": "Broad crypto market breadth across many coins; not a BTC-only signal",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [
+        {
+          "field": "crypto_assets_analysed",
+          "raw_key": "coins analysed",
+          "value": 612,
+          "json_path": "visible_text.market_breadth.assets",
+          "evidence": "regex_visible_text",
+          "unit": "count"
+        },
+        {
+          "field": "crypto_market_average_score",
+          "raw_key": "average score",
+          "value": 47.0,
+          "json_path": "visible_text.market_breadth.average_score",
+          "evidence": "regex_visible_text",
+          "unit": "0_to_100"
+        },
+        {
+          "field": "crypto_market_sentiment",
+          "raw_key": "market sentiment",
+          "value": "Mixed",
+          "json_path": "visible_text.market_breadth.sentiment",
+          "evidence": "regex_visible_text"
+        },
+        {
+          "field": "crypto_bullish_share",
+          "raw_key": "crypto_bullish_share",
+          "value": 33,
+          "json_path": "visible_text.market_breadth.crypto_bullish_share",
+          "evidence": "regex_visible_text",
+          "unit": "percent"
+        },
+        {
+          "field": "crypto_bearish_share",
+          "raw_key": "crypto_bearish_share",
+          "value": 39,
+          "json_path": "visible_text.market_breadth.crypto_bearish_share",
+          "evidence": "regex_visible_text",
+          "unit": "percent"
+        },
+        {
+          "field": "buy_readings",
+          "raw_key": "BUY readings",
+          "value": 199,
+          "json_path": "visible_text.market_breadth.buy_readings",
+          "evidence": "regex_visible_text",
+          "unit": "count"
+        },
+        {
+          "field": "neutral_readings",
+          "raw_key": "NEUTRAL readings",
+          "value": 172,
+          "json_path": "visible_text.market_breadth.neutral_readings",
+          "evidence": "regex_visible_text",
+          "unit": "count"
+        },
+        {
+          "field": "sell_readings",
+          "raw_key": "SELL readings",
+          "value": 241,
+          "json_path": "visible_text.market_breadth.sell_readings",
+          "evidence": "regex_visible_text",
+          "unit": "count"
+        }
+      ],
+      "quality": {
+        "usable_metric_count": 8,
+        "has_instrument_relevant_metrics": true,
+        "downstream_eligible": true
+      },
+      "pages": [
+        {
+          "requested_url": "https://cryptosignalapp.com/analysis",
+          "final_url": "https://cryptosignalapp.com/analysis",
+          "http_status": 200,
+          "title": "Crypto Technical Analysis - Real-Time Buy/Sell Signals | CryptoSignalAPP",
+          "source_as_of_hint": "Dec 25, 2026, 10:25 PM UTC"
+        }
+      ],
+      "notes": "Official page lists 5m and 15m among its analysis timeframes, refreshed hourly. It reports indicator readings, not a guaranteed or independent future-price prediction."
+    },
+    {
+      "source_id": "gt3ai",
+      "provider": "GT3 AI",
+      "market": "BTC_SPOT_AND_DERIVATIVES",
+      "role": "probabilistic_price_ranges_and_orderflow_forecast",
+      "tier": "A",
+      "status": "public_page_text_only_no_usable_metrics",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:23:03Z",
+      "source_as_of_hint": null,
+      "freshness_class": "not established from public capture",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [],
+      "quality": {
+        "usable_metric_count": 0,
+        "has_instrument_relevant_metrics": false,
+        "downstream_eligible": false
+      },
+      "pages": [
+        {
+          "requested_url": "https://gt3ai.com/",
+          "final_url": "https://gt3ai.com/",
+          "http_status": 200,
+          "title": "GT3 AI"
+        }
+      ],
+      "notes": "Research indicates 4H-to-1D forecasts, not M1/M5/M15. Do not infer short-term signals from longer-horizon ranges. Do not attempt to bypass sign-in or anti-bot controls. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+    },
+    {
+      "source_id": "blockscholes",
+      "provider": "Block Scholes",
+      "market": "BTC_DERIVATIVES",
+      "role": "options_volatility_surface_skew_greeks_and_forward_curve",
+      "tier": "A",
+      "status": "public_page_text_only_no_usable_metrics",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:23:03Z",
+      "source_as_of_hint": null,
+      "freshness_class": "public page only; structured streaming requires separate access",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [],
+      "quality": {
+        "usable_metric_count": 0,
+        "has_instrument_relevant_metrics": false,
+        "downstream_eligible": false
+      },
+      "pages": [
+        {
+          "requested_url": "https://www.blockscholes.com/analytics/market-data",
+          "final_url": "https://www.blockscholes.com/analytics/market-data",
+          "http_status": 200,
+          "title": "Aggregated Crypto Derivatives Market Data | Block Scholes"
+        },
+        {
+          "requested_url": "https://www.blockscholes.com/analytics",
+          "final_url": "https://www.blockscholes.com/analytics",
+          "http_status": 200,
+          "title": "Crypto Derivatives Data & Analytics | Block Scholes"
+        }
+      ],
+      "notes": "Public market-data page shows normalized spot, perpetual, futures and options snapshots from 30+ sources; full tick-level streaming/API data requires a data agreement or plan. This workflow captures only public pages. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+    },
+    {
+      "source_id": "akorderflow",
+      "provider": "AK Order Flow",
+      "market": "XAUUSD_AND_COMEX_GC",
+      "role": "gold_volume_profile_gc_basis_and_test_signals",
+      "tier": "A",
+      "status": "structured_market_data_captured",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:23:05Z",
+      "source_as_of_hint": null,
+      "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
+      "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "live",
+          "json_path": "$.status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "basis",
+          "raw_key": "basis",
+          "value": -14.98,
+          "json_path": "$.basis",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "live",
+          "json_path": "$.status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "basis",
+          "raw_key": "basis",
+          "value": -14.98,
+          "json_path": "$.basis",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.closed[0].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.closed[0].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "TP2",
+          "json_path": "$.closed[0].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.closed[1].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.closed[1].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "SL",
+          "json_path": "$.closed[1].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": 1,
+          "json_path": "$.closed[2].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "long",
+          "json_path": "$.closed[2].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "SL",
+          "json_path": "$.closed[2].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.closed[3].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.closed[3].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "SL",
+          "json_path": "$.closed[3].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": 1,
+          "json_path": "$.closed[4].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "long",
+          "json_path": "$.closed[4].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "SL",
+          "json_path": "$.closed[4].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": 1,
+          "json_path": "$.closed[5].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "long",
+          "json_path": "$.closed[5].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "SL",
+          "json_path": "$.closed[5].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": 1,
+          "json_path": "$.closed[6].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "long",
+          "json_path": "$.closed[6].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "SL",
+          "json_path": "$.closed[6].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.closed[7].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.closed[7].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "SL",
+          "json_path": "$.closed[7].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.closed[8].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.closed[8].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "TP1+BE",
+          "json_path": "$.closed[8].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": 1,
+          "json_path": "$.closed[9].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "long",
+          "json_path": "$.closed[9].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "SL",
+          "json_path": "$.closed[9].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.closed[10].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.closed[10].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "TP1+BE",
+          "json_path": "$.closed[10].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.closed[11].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.closed[11].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "TP2",
+          "json_path": "$.closed[11].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.closed[12].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.closed[12].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "symbol",
+          "raw_key": "symbol",
+          "value": "XAUUSD",
+          "json_path": "$.symbol",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.rows[0].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.rows[0].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "entry",
+          "raw_key": "entry",
+          "value": 3707.32,
+          "json_path": "$.rows[0].entry",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "stop_loss",
+          "raw_key": "sl",
+          "value": 3710.55,
+          "json_path": "$.rows[0].sl",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "sl",
+          "json_path": "$.rows[0].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": 1,
+          "json_path": "$.rows[1].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "long",
+          "json_path": "$.rows[1].side",
+          "evidence": "json_key_match"
+        }
+      ],
+      "quality": {
+        "usable_metric_count": 71,
+        "has_instrument_relevant_metrics": true,
+        "downstream_eligible": true
+      },
+      "pages": [
+        {
+          "requested_url": "https://akorderflow.com/method/",
+          "final_url": "https://akorderflow.com/method/",
+          "http_status": 200,
+          "title": "Our Method: Gold Data Sources, Volume Profile"
+        },
+        {
+          "requested_url": "https://akorderflow.com/signals/",
+          "final_url": "https://akorderflow.com/signals/",
+          "http_status": 200,
+          "title": "Gold Signals Track Record (XAUUSD): Every Free Test Signal"
+        }
+      ],
+      "notes": "GC futures volume and broker XAUUSD are different instruments. Preserve the measured basis; never label GC volume or order book as a global XAUUSD spot order book."
+    },
+    {
+      "source_id": "gofxai",
+      "provider": "GOFX AI",
+      "market": "XAUUSD_AND_BTCUSD",
+      "role": "published_signal_history_and_results",
+      "tier": "A",
+      "status": "public_page_text_only_no_usable_metrics",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:23:06Z",
+      "source_as_of_hint": null,
+      "freshness_class": "public transparency page only; no signal history observed in this capture",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [],
+      "quality": {
+        "usable_metric_count": 0,
+        "has_instrument_relevant_metrics": false,
+        "downstream_eligible": false
+      },
+      "pages": [
+        {
+          "requested_url": "https://www.gofxai.com/transparency",
+          "final_url": "https://www.gofxai.com/transparency",
+          "http_status": 200,
+          "title": "Our results & transparency - every GOFX AI signal, in full view | GOFX AI"
+        }
+      ],
+      "notes": "Public closed-signal history publishes wins and losses, entry/stop/target and outcomes. Keep BTC points and gold pips separate; never read aggregate win rate as guaranteed future performance. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+    },
+    {
+      "source_id": "xauusdglobal",
+      "provider": "XAUUSDGlobal Pro Terminal",
+      "market": "XAUUSD_AND_COMEX_GC",
+      "role": "gold_institutional_context_cot_etf_curve",
+      "tier": "A",
+      "status": "structured_market_data_captured",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:23:09Z",
+      "source_as_of_hint": null,
+      "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
+      "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [
+        {
+          "field": "price",
+          "raw_key": "price",
+          "value": 3636.99,
+          "json_path": "$.last.price",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "symbol",
+          "raw_key": "symbol",
+          "value": "XAU",
+          "json_path": "$.symbol",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "as_of",
+          "raw_key": "updatedAt",
+          "value": "2026-12-25T23:22:42Z",
+          "json_path": "$.updatedAt",
+          "evidence": "json_key_match"
+        }
+      ],
+      "quality": {
+        "usable_metric_count": 3,
+        "has_instrument_relevant_metrics": true,
+        "downstream_eligible": true
+      },
+      "pages": [
+        {
+          "requested_url": "https://www.xauusdglobal.com/pro/",
+          "final_url": "https://www.xauusdglobal.com/pro/",
+          "http_status": 200,
+          "title": "Gold Market Data Dashboard: COT, ETF Flows, Futures Curve"
+        }
+      ],
+      "notes": "Mostly context data with mixed cadences: futures/volume hourly to several times daily, COT weekly, ETF daily and central-bank data monthly. Never vote as an M1/M5 signal."
+    },
+    {
+      "source_id": "icc_terminal",
+      "provider": "ICC Charts (ICC Terminal product)",
+      "market": "XAUUSD_AND_BTC",
+      "role": "live_chart_ict_models_fvg_order_blocks_liquidity",
+      "tier": "A",
+      "status": "public_page_text_only_no_usable_metrics",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:23:10Z",
+      "source_as_of_hint": null,
+      "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [],
+      "quality": {
+        "usable_metric_count": 0,
+        "has_instrument_relevant_metrics": false,
+        "downstream_eligible": false
+      },
+      "pages": [
+        {
+          "requested_url": "https://chart.iccterminal.trade/",
+          "final_url": "https://chart.iccterminal.trade/",
+          "http_status": 200,
+          "title": "ICC Charts: trading charts, rule-based models and education"
+        }
+      ],
+      "notes": "Verified public product is ICC Charts: browser charts for forex, gold, indices and crypto with FVG, order blocks, liquidity, killzones and 25 rule-based models. Do not assume it is an institutional COT or centralized CME order-flow source. Public page opened, but this capture contained no validated market fields; ignore as a signal input."
+    },
+    {
+      "source_id": "levelengine",
+      "provider": "LevelEngine Gold Signals",
+      "market": "XAUUSD",
+      "role": "daily_h4_h1_directional_levels",
+      "tier": "A",
+      "status": "structured_market_data_captured",
+      "transport_status": "captured_public_page",
+      "captured_at_utc": "2026-12-25T23:23:11Z",
+      "source_as_of_hint": null,
+      "freshness_class": "D1 levels; not an intraday M1/M5/M15 source",
+      "instrument_scope": "XAUUSD daily directional levels (D1), not an M1/M5/M15 signal",
+      "capture_mode": "dom_text_plus_public_xhr_fetch_json",
+      "metrics": [
+        {
+          "field": "symbol",
+          "raw_key": "symbol",
+          "value": "XAUUSD",
+          "json_path": "$.symbol",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "timeframe",
+          "raw_key": "timeframe",
+          "value": "D1",
+          "json_path": "$.timeframe",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "buy_above",
+          "raw_key": "buy_above",
+          "value": 3629.05,
+          "json_path": "$.buy_above",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "sell_below",
+          "raw_key": "sell_below",
+          "value": 3622.19,
+          "json_path": "$.sell_below",
+          "evidence": "json_key_match"
+        }
+      ],
+      "quality": {
+        "usable_metric_count": 4,
+        "has_instrument_relevant_metrics": true,
+        "downstream_eligible": true
+      },
+      "pages": [
+        {
+          "requested_url": "https://levelengine.ai/gold-signals",
+          "final_url": "https://levelengine.ai/gold-signals",
+          "http_status": 200,
+          "title": "Free XAUUSD Signals Live Today: AI Gold Levels | LevelEngine"
+        }
+      ],
+      "notes": "Published horizons are D1/H4/H1, recomputed on candle close. Not a source for M1/M5 predictions; retain each timeframe independently."
+    }
+  ],
+  "content_sha256": "8b9a07fb2a872a5f5a76f7a0d124f27ac47d7adf3a53c4eb07384b9a4f5981c0"
+}
