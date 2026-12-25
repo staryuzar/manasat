@@ -47,16 +47,19 @@ jobs:
           python -m compileall -q research_harvester
           python -m unittest discover -s research_harvester/tests -p "test_*.py" -v
 
-      - name: Run public source extraction and quality gate
+      - name: Run continuous public source extraction and publication
         env:
           NEWHEDGE_API_TOKEN: ${{ secrets.NEWHEDGE_API_TOKEN }}
           NEWHEDGE_DATASET: funding-contracts
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MARKET_SUMMARY_BRANCH: market-data-live
         run: |
           ARGS=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.include_paid_api }}" = "true" ]; then
             ARGS="--include-paid-api"
           fi
-          python -m research_harvester.quality_runner --output-dir output $ARGS
+          python -m research_harvester.quality_runner --output-dir output --duration-seconds 240 --target-cycle-seconds 25 --publish-to-github $ARGS
 
       - name: Upload normalized extraction artifact
         if: always()
@@ -70,18 +73,3 @@ jobs:
             output/run_summary.md
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Publish latest summary branch
-        if: success()
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp output/latest_summary.json "$RUNNER_TEMP/latest_summary.json"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch --orphan market-data-live
-          git clean -fdx
-          cp "$RUNNER_TEMP/latest_summary.json" latest_summary.json
-          git add latest_summary.json
-          git commit -m "publish: refresh PlatformsApp market summary"
-          git push --force origin HEAD:market-data-live
