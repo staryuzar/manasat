@@ -57,6 +57,7 @@ class GithubPublisherTests(unittest.TestCase):
 
         with TemporaryDirectory() as directory:
             path = write_snapshot_atomic(snapshot, Path(directory) / "latest_summary.json")
+            summary_bytes = path.stat().st_size
             published = publish_snapshot_to_github(
                 path,
                 token="dummy-token-for-unit-test",
@@ -71,7 +72,7 @@ class GithubPublisherTests(unittest.TestCase):
         self.assertEqual(seen["body"]["sha"], "a" * 40)
         self.assertEqual(published["commit_sha"], "c" * 40)
         self.assertEqual(published["snapshot_id"], snapshot["snapshot_id"])
-        self.assertEqual(published["summary_bytes"], path.stat().st_size if path.exists() else published["summary_bytes"])
+        self.assertEqual(published["summary_bytes"], summary_bytes)
 
 
 if __name__ == "__main__":
