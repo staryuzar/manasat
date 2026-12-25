@@ -1,6 +1,9 @@
 name: PlatformsApp Market Source Harvest
 
 on:
+  push:
+    branches:
+      - feature/market-source-harvester
   workflow_dispatch:
     inputs:
       include_paid_api:
