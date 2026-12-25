@@ -73,7 +73,7 @@ with market_tab:
 
         market_specs = (
             ("BTC", "Bitcoin / BTC"),
-            ("XAUUSD", "الذهب الفوري / XAUUSD"),
+            ("XAUUSD", "XAUUSD / الذهب — حسب نطاق المصدر"),
             ("COMEX_GC_MGC", "عقود الذهب COMEX / GC وMGC"),
             ("OTHER", "مصادر أخرى"),
         )
@@ -151,6 +151,15 @@ timeout_seconds = 5.0
 '''
 config_path.write_text(config, encoding="utf-8")
 version_path.write_text("0.1.15-alpha\n", encoding="utf-8")
+
+# The earlier recovery overlay intentionally upgrades 0.1.13 to 0.1.14.
+# Upgrade the packager only after that compatibility-sensitive step has run.
+packager_path = root / "ci_overlay" / "scripts" / "package_release.py"
+packager = packager_path.read_text(encoding="utf-8")
+if 'VERSION = "0.1.14-alpha"' not in packager:
+    raise RuntimeError("Expected post-recovery packager version 0.1.14-alpha.")
+packager = packager.replace('VERSION = "0.1.14-alpha"', 'VERSION = "0.1.15-alpha"', 1)
+packager_path.write_text(packager, encoding="utf-8")
 
 readme = readme_path.read_text(encoding="utf-8")
 readme = readme.replace("0.1.14-alpha", "0.1.15-alpha")
