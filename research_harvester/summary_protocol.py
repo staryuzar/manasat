@@ -13,6 +13,7 @@ from typing import Any
 
 SCHEMA_VERSION = "1.0"
 DEFAULT_TTL_SECONDS = 30
+MARKET_BUCKETS = ("BTC", "XAUUSD", "COMEX_GC_MGC", "OTHER")
 
 
 def now_utc() -> datetime:
@@ -32,13 +33,44 @@ def parse_utc(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def _compact_source(source: dict[str, Any]) -> dict[str, Any]:
+    """Keep only fields needed by the local consumer; detailed evidence stays in the run artifact."""
+    compact: dict[str, Any] = {}
+    for key in (
+        "source_id", "provider", "market", "role", "tier", "status",
+        "transport_status", "captured_at_utc", "source_as_of_hint",
+        "freshness_class", "instrument_scope", "capture_mode"
+    ):
+        if key in source:
+            compact[key] = source[key]
+
+    compact["metrics"] = list(source.get("metrics") or [])[:50]
+    compact["quality"] = source.get("quality") or {
+        "usable_metric_count": len(compact["metrics"]),
+        "has_instrument_relevant_metrics": bool(compact["metrics"]),
+        "downstream_eligible": bool(compact["metrics"]),
+    }
+    pages = []
+    for page in (source.get("pages") or [])[:3]:
+        pages.append({
+            key: page.get(key)
+            for key in ("requested_url", "final_url", "http_status", "title", "source_as_of_hint")
+            if page.get(key) is not None
+        })
+    compact["pages"] = pages
+    notes = source.get("notes", "")
+    if notes:
+        compact["notes"] = str(notes)[:700]
+    return compact
+
+
 def _market_buckets(sources: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     btc, gold, comex, other = [], [], [], []
     for source in sources:
         market = str(source.get("market", "")).upper()
         if "BTC" in market:
             btc.append(source)
-        if "XAUUSD" in market:
+        if "XAUUSD" in market or "GOLD" in market:
             gold.append(source)
         if "COMEX" in market or "GC" in market or "MGC" in market:
             comex.append(source)
@@ -56,8 +88,15 @@ def build_snapshot(
     if ttl_seconds < 1 or ttl_seconds > 30:
         raise ValueError("Snapshot TTL must be between 1 and 30 seconds")
     created = (generated_at or now_utc()).astimezone(timezone.utc)
-    source_copy = json.loads(json.dumps(sources, ensure_ascii=False))
-    market_buckets = _market_buckets(source_copy)
+    compact_sources = [_compact_source(source) for source in sources]
+    market_buckets = _market_buckets(compact_sources)
+    status_counts: dict[str, int] = {}
+    eligible_count = 0
+    for source in compact_sources:
+        status = str(source.get("status", "unknown"))
+        status_counts[status] = status_counts.get(status, 0) + 1
+        if source.get("quality", {}).get("downstream_eligible"):
+            eligible_count += 1
     body: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "snapshot_id": str(uuid.uuid4()),
@@ -66,9 +105,11 @@ def build_snapshot(
         "expires_at_utc": iso_utc(created + timedelta(seconds=ttl_seconds)),
         "ttl_seconds": ttl_seconds,
         "purpose": "Research summary only. Not a trade execution instruction.",
-        "source_count": len(source_copy),
+        "source_count": len(compact_sources),
+        "eligible_source_count": eligible_count,
+        "status_counts": status_counts,
         "markets": market_buckets,
-        "sources": source_copy,
+        "sources": compact_sources,
     }
     canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     body["content_sha256"] = hashlib.sha256(canonical).hexdigest()
@@ -98,6 +139,14 @@ def validate_snapshot(snapshot: dict[str, Any], *, now: datetime | None = None) 
         raise ValueError("Snapshot sources must be a list")
     if snapshot.get("source_count") != len(snapshot["sources"]):
         raise ValueError("Snapshot source count mismatch")
+    if not isinstance(snapshot.get("markets"), dict) or set(snapshot["markets"]) != set(MARKET_BUCKETS):
+        raise ValueError("Snapshot market buckets are invalid")
+    for source in snapshot["sources"]:
+        if not isinstance(source, dict) or not isinstance(source.get("metrics", []), list):
+            raise ValueError("Invalid source record in summary")
+        quality = source.get("quality", {})
+        if quality.get("downstream_eligible") and not source.get("metrics"):
+            raise ValueError("Source marked eligible without usable metrics")
     expected = snapshot.get("content_sha256")
     body = {key: value for key, value in snapshot.items() if key != "content_sha256"}
     canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
