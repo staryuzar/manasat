@@ -35,6 +35,7 @@ def publish_snapshot_to_github(
     repository: str,
     branch: str = "market-data-live",
     timeout_seconds: float = 20.0,
+    opener: Any = urllib.request.urlopen,
 ) -> dict[str, Any]:
     """Atomically update the one-file public raw endpoint through GitHub Contents API."""
     if not token or "/" not in repository or not branch:
@@ -48,7 +49,7 @@ def publish_snapshot_to_github(
         method="GET",
     )
     try:
-        with urllib.request.urlopen(get_request, timeout=timeout_seconds) as response:
+        with opener(get_request, timeout=timeout_seconds) as response:
             current_file = json.loads(response.read(256_000).decode("utf-8"))
     except Exception as exc:
         raise RuntimeError(f"Cannot read current GitHub summary file: {type(exc).__name__}") from exc
@@ -76,7 +77,7 @@ def publish_snapshot_to_github(
         method="PUT",
     )
     try:
-        with urllib.request.urlopen(put_request, timeout=timeout_seconds) as response:
+        with opener(put_request, timeout=timeout_seconds) as response:
             published = json.loads(response.read(512_000).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         # Never log request headers or the token. Return only the status code.
