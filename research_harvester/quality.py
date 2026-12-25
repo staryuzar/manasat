@@ -69,7 +69,7 @@ def _parse_fmchart(text: str) -> tuple[list[dict[str, Any]], str | None]:
     if funding:
         metrics.append(_metric("funding_rate", float(funding.group(1)), raw_key="OI-weighted funding rate",
                                path="visible_text.funding_rate", unit="percent_per_8h"))
-    ratio = re.search(r"(?:account\s+)?long/short ratio\s+is\s*([\d,]+(?:\.\d+)?)(?=\s|$)", text, re.I)
+    ratio = re.search(r"(?:account\s+)?long/short ratio\s+is\s*([\d,]+(?:\.\d+)?)[.]?(?=\s|$)", text, re.I)
     if ratio:
         metrics.append(_metric("long_short_ratio", float(ratio.group(1)), raw_key="Binance account long/short ratio",
                                path="visible_text.long_short_ratio", unit="ratio"))
