@@ -177,14 +177,15 @@ def main() -> int:
     while True:
         cycle_number += 1
         cycle_started = time.monotonic()
+        include_paid_this_cycle = paid_api_requested
+        paid_api_requested = False  # Never retry a paid dataset request automatically after a failed cycle.
         try:
             result = run_cycle(
                 output_dir,
-                include_paid_api=paid_api_requested,
+                include_paid_api=include_paid_this_cycle,
                 publish=args.publish_to_github,
             )
             successful_cycles += 1
-            paid_api_requested = False  # Paid dataset allowance is consumed only once per workflow run.
             print(json.dumps({
                 "cycle": cycle_number,
                 "cycle_seconds": round(time.monotonic() - cycle_started, 2),
