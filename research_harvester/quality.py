@@ -278,6 +278,13 @@ def normalize_source(source: dict[str, Any]) -> dict[str, Any]:
     elif source_id == "newhedge":
         result["metrics"] = original_metrics
         result["instrument_scope"] = "BTC perpetual/options; paid API opt-in only"
+    elif source_id in {"binance_btc_spot", "xaus_gold_spot"}:
+        result["metrics"] = original_metrics
+        result["instrument_scope"] = result.get("instrument_scope") or (
+            "BTCUSDT spot exchange candles; not perpetual/futures data"
+            if source_id == "binance_btc_spot"
+            else "XAU/USD spot chart; not COMEX GC/MGC futures or a broker-specific CFD"
+        )
     else:
         # Public product pages may expose navigation, pricing or marketing APIs.
         # Those are not market measurements and must not be passed downstream.
