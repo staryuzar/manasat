@@ -82,7 +82,11 @@
         "as_of",
         "timeframe"
       ],
-      "target_timeframes": ["5m", "15m", "1h"],
+      "target_timeframes": [
+        "5m",
+        "15m",
+        "1h"
+      ],
       "caution": "Only explicitly published 5m/15m/1h readings are retained. Update cadence is not measurement timeframe; sentiment is context, not an entry trigger or a probability of direction."
     },
     {
@@ -105,7 +109,11 @@
         "resistance",
         "as_of"
       ],
-      "target_timeframes": ["5m", "15m", "1h"],
+      "target_timeframes": [
+        "5m",
+        "15m",
+        "1h"
+      ],
       "caution": "Keep distinct 5m/15m/1h readings only when the public data explicitly declares each timeframe. Hourly page refresh does not turn all values into an hourly signal; indicator readings are not guaranteed independent forecasts."
     },
     {
@@ -271,8 +279,103 @@
         "zone",
         "as_of"
       ],
-      "target_timeframes": ["1h"],
+      "target_timeframes": [
+        "1h"
+      ],
       "caution": "Published horizons include D1/H4/H1. Only explicitly labelled H1 measurements enter the 1h view; D1/H4 are not relabelled as 5m or 15m."
+    },
+    {
+      "id": "binance_btc_spot",
+      "name": "Binance BTCUSDT Spot Candles",
+      "market": "BTCUSDT_SPOT",
+      "role": "exchange_spot_ohlc_and_derived_technical_context",
+      "tier": "A",
+      "capture_urls": [],
+      "collector": "public_candle_api",
+      "access": "public_market_data_no_api_key",
+      "instrument_scope": "BTCUSDT Binance spot candles; use as exchange-specific spot basis, never label as perpetual/futures.",
+      "api_requests": [
+        {
+          "format": "binance_klines",
+          "timeframe": "5m",
+          "url": "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=5m&limit=80"
+        },
+        {
+          "format": "binance_klines",
+          "timeframe": "15m",
+          "url": "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=80"
+        },
+        {
+          "format": "binance_klines",
+          "timeframe": "1h",
+          "url": "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=80"
+        }
+      ],
+      "expected_fields": [
+        "ohlc_bars",
+        "latest_close",
+        "change_pct_1bar",
+        "change_pct_3bars",
+        "ema_9",
+        "ema_21",
+        "rsi_14",
+        "atr_14",
+        "technical_bias",
+        "closed_bar_time"
+      ],
+      "target_timeframes": [
+        "5m",
+        "15m",
+        "1h"
+      ],
+      "caution": "Official public Binance spot market-data endpoint; no API key is required. Candles are exchange-specific BTCUSDT spot, not a forecast and not perpetual/futures data. Only fully closed bars are retained; technical bias is mechanically derived from closed OHLC."
+    },
+    {
+      "id": "xaus_gold_spot",
+      "name": "XAUS XAU/USD Spot Chart",
+      "market": "XAUUSD_SPOT",
+      "role": "spot_gold_intraday_ohlc_and_derived_technical_context",
+      "tier": "A",
+      "capture_urls": [],
+      "collector": "public_candle_api",
+      "access": "public_json_no_api_key",
+      "instrument_scope": "XAU/USD spot chart series from XAUS upstream/cache. This is spot-price context, not COMEX GC/MGC futures or a broker-specific CFD.",
+      "api_requests": [
+        {
+          "format": "xaus_chart",
+          "timeframe": "5m",
+          "url": "https://xaus.com/api/v1/chart?symbol=xau&range=5d&interval=5m"
+        },
+        {
+          "format": "xaus_chart",
+          "timeframe": "15m",
+          "url": "https://xaus.com/api/v1/chart?symbol=xau&range=5d&interval=15m"
+        },
+        {
+          "format": "xaus_chart",
+          "timeframe": "1h",
+          "url": "https://xaus.com/api/v1/chart?symbol=xau&range=3mo&interval=1h"
+        }
+      ],
+      "expected_fields": [
+        "ohlc_bars",
+        "latest_close",
+        "change_pct_1bar",
+        "change_pct_3bars",
+        "ema_9",
+        "ema_21",
+        "rsi_14",
+        "atr_14",
+        "technical_bias",
+        "closed_bar_time",
+        "data_state"
+      ],
+      "target_timeframes": [
+        "5m",
+        "15m",
+        "1h"
+      ],
+      "caution": "Keyless XAU/USD spot chart API. Intraday chart data is sourced upstream and refreshed on a five-minute cadence; stale, archive-only or unavailable responses are excluded from timeframe views. It is not COMEX order flow."
     }
   ]
 }
