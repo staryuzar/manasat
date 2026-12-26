@@ -157,8 +157,8 @@ def build_snapshot(
     ttl_seconds: int = DEFAULT_TTL_SECONDS,
     generated_at: datetime | None = None,
 ) -> dict[str, Any]:
-    if ttl_seconds < 1 or ttl_seconds > 30:
-        raise ValueError("Snapshot TTL must be between 1 and 30 seconds")
+    if ttl_seconds < 1 or ttl_seconds > DEFAULT_TTL_SECONDS:
+        raise ValueError(f"Snapshot TTL must be between 1 and {DEFAULT_TTL_SECONDS} seconds")
     created = (generated_at or now_utc()).astimezone(timezone.utc)
     compact_sources = [_compact_source(source) for source in sources]
     market_buckets = _market_buckets(compact_sources)
