@@ -1,32 +1,29 @@
-name: PlatformsApp Market Source Harvest
+name: PlatformsApp Market Harvester CI
 
 on:
   push:
     branches:
       - feature/market-source-harvester
+    paths:
+      - "research_harvester/**"
+      - "Dockerfile.market-harvester"
+      - "deploy/market-harvester/**"
+      - ".github/workflows/market-source-harvest.yml"
   workflow_dispatch:
-    inputs:
-      include_paid_api:
-        description: "Allow one Newhedge paid API dataset request (requires NEWHEDGE_API_TOKEN secret)"
-        required: false
-        type: boolean
-        default: false
-  schedule:
-    - cron: "*/5 * * * *"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: platformsapp-market-source-harvest
+  group: platformsapp-market-harvester-ci
   cancel-in-progress: true
 
 jobs:
-  harvest:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - name: Checkout PlatformsApp
+      - name: Checkout market information engine
         uses: actions/checkout@v4
 
       - name: Set up Python
@@ -36,41 +33,10 @@ jobs:
           cache: pip
           cache-dependency-path: research_harvester/requirements.txt
 
-      - name: Install harvester Python dependencies
-        run: |
-          python -m pip install --disable-pip-version-check --retries 5 --timeout 30 -r research_harvester/requirements.txt
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check --retries 5 --timeout 30 -r research_harvester/requirements.txt
 
-      - name: Install Chromium browser
-        run: python -m playwright install chromium
-
-      - name: Check harvester syntax and unit tests
+      - name: Check syntax and unit tests
         run: |
           python -m compileall -q research_harvester
           python -m unittest discover -s research_harvester/tests -p "test_*.py" -v
-
-      - name: Run continuous public source extraction and publication
-        env:
-          NEWHEDGE_API_TOKEN: ${{ secrets.NEWHEDGE_API_TOKEN }}
-          NEWHEDGE_DATASET: funding-contracts
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          MARKET_SUMMARY_BRANCH: market-data-live
-        run: |
-          ARGS=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.include_paid_api }}" = "true" ]; then
-            ARGS="--include-paid-api"
-          fi
-          python -m research_harvester.quality_runner --output-dir output --duration-seconds 240 --target-cycle-seconds 25 --publish-to-github $ARGS
-
-      - name: Upload normalized extraction artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: PlatformsApp-market-sources-${{ github.run_id }}
-          path: |
-            output/market_sources.json
-            output/latest_summary.json
-            output/market_sources.csv
-            output/run_summary.md
-          if-no-files-found: warn
-          retention-days: 14
