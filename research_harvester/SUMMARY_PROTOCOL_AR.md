@@ -37,9 +37,9 @@
 6. ينشر الملف الموحد إلى `market-data-live/latest_summary.json` باستخدام `GITHUB_TOKEN` التلقائي بصلاحية Contents Write.
 7. عند فشل الجمع أو النشر لا تُمدد صلاحية لقطة قديمة.
 
-## شرط الفرع الافتراضي
+## مصدر الجدولة وكود التنفيذ
 
-أحداث `schedule` في GitHub Actions تعمل من الفرع الافتراضي للمستودع فقط. لذلك يجب جعل `feature/market-source-harvester` هو الفرع الافتراضي لتفعيل الجدولة دون دمج التطوير في `main`.
+أحداث `schedule` في GitHub Actions تعمل من الفرع الافتراضي للمستودع فقط. لذلك يوجد ملف التشغيل `.github/workflows/platformsapp-market-data-scheduler.yml` على `main`. هذا الملف يطلب من `actions/checkout` سحب `feature/market-source-harvester` صراحةً؛ وبذلك يبقى كود المحرك بعيدًا عن `main`، بينما تعمل جدولة Cron كل خمس دقائق بشكل صحيح. ينشر التنفيذ الملخص إلى `market-data-live/latest_summary.json`.
 
 ## اختلاف مصادر البيانات
 
