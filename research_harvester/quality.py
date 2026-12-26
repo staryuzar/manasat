@@ -151,6 +151,33 @@ def _parse_cryptosignalapp(text: str) -> tuple[list[dict[str, Any]], str | None]
     return metrics, as_of
 
 
+
+def _cryptosignalapp_frame_metrics(metrics: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep explicitly framed technical readings only when their record is BTC-specific."""
+    btc_roots: list[str] = []
+    accepted_symbols = {"BTC", "BTCUSD", "BTCUSDT", "BTC-USD", "BTC/USD", "XBTUSD", "XBTUSDT"}
+    for item in metrics:
+        if item.get("field") == "symbol" and str(item.get("value", "")).upper() in accepted_symbols:
+            btc_roots.append(str(item.get("json_path", "")).rsplit(".", 1)[0])
+
+    allowed_fields = {
+        "symbol", "timeframe", "timeframe_reading", "direction", "score",
+        "sentiment_score", "sentiment_label", "price", "support", "resistance",
+        "support_levels", "resistance_levels", "buy_above", "sell_below",
+        "rsi", "macd", "ema", "sma", "atr", "adx", "stochastic",
+        "bollinger_upper", "bollinger_lower",
+    }
+    output: list[dict[str, Any]] = []
+    for item in metrics:
+        timeframe = str(item.get("timeframe", ""))
+        if timeframe not in {"5m", "15m", "1h"} or item.get("field") not in allowed_fields:
+            continue
+        path = str(item.get("json_path", ""))
+        if any(path == root or path.startswith(root + ".") or path.startswith(root + "[") for root in btc_roots):
+            output.append(item)
+    return output
+
+
 def _sentideck_metrics(metrics: list[dict[str, Any]]) -> list[dict[str, Any]]:
     symbols_by_parent: dict[str, str] = {}
     for item in metrics:
@@ -219,12 +246,13 @@ def normalize_source(source: dict[str, Any]) -> dict[str, Any]:
         metrics, as_of = _parse_cfgi(text)
         result["metrics"] = metrics
         result["source_as_of_hint"] = as_of or result.get("source_as_of_hint")
-        result["instrument_scope"] = "Bitcoin Fear & Greed sentiment, by 1D/4H/1H/15M timeframe"
+        result["instrument_scope"] = "Bitcoin sentiment readings only for explicitly published 5m/15m/1h periods"
     elif source_id == "cryptosignalapp":
         metrics, as_of = _parse_cryptosignalapp(text)
-        result["metrics"] = metrics
+        framed_btc_metrics = _cryptosignalapp_frame_metrics(original_metrics)
+        result["metrics"] = framed_btc_metrics + metrics
         result["source_as_of_hint"] = as_of or result.get("source_as_of_hint")
-        result["instrument_scope"] = "Broad crypto market breadth across many coins; not a BTC-only signal"
+        result["instrument_scope"] = "Explicit 5m/15m/1h BTC technical readings when a BTC-specific row is exposed; broad crypto breadth remains contextual"
     elif source_id == "sentideck":
         result["metrics"] = _sentideck_metrics(original_metrics)
         result["instrument_scope"] = "BTC-specific price/bias and BTC options context where exposed"
