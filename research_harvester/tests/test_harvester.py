@@ -28,6 +28,23 @@ class HarvesterTests(unittest.TestCase):
             "https://example.com/data"
         )
 
+    def test_extracts_only_explicit_5m_15m_and_1h_context(self):
+        payload = {
+            "indicators": {
+                "5m": {"direction": "buy", "rsi": 62},
+                "15m": {"timeframe": "15m", "direction": "neutral"},
+                "hourly": {"direction": "sell"},
+                "macro": {"timeframe": "1h", "direction": "buy"},
+            }
+        }
+        metrics = extract_metrics(payload)
+        actual = {(item["field"], item.get("timeframe")) for item in metrics}
+        self.assertIn(("direction", "5m"), actual)
+        self.assertIn(("rsi", "5m"), actual)
+        self.assertIn(("direction", "15m"), actual)
+        self.assertIn(("direction", "1h"), actual)
+        self.assertNotIn(("direction", None), actual)
+
     def test_payload_summary_does_not_copy_payload_values(self):
         summary = describe_payload({"secret_value": "should not be copied", "price": 42})
         self.assertEqual(summary["shape"], "object")
