@@ -11,9 +11,81 @@ from pathlib import Path
 from typing import Any
 
 
-SCHEMA_VERSION = "1.0"
-DEFAULT_TTL_SECONDS = 30
+SCHEMA_VERSION = "1.1"
+REFRESH_INTERVAL_SECONDS = 300
+DEFAULT_TTL_SECONDS = 360
+TARGET_TIMEFRAMES = ("5m", "15m", "1h")
 MARKET_BUCKETS = ("BTC", "XAUUSD", "COMEX_GC_MGC", "OTHER")
+
+
+def _normalize_timeframe(value: Any) -> str | None:
+    """Normalize a source-declared timeframe; never infer it from fetch cadence."""
+    if value is None:
+        return None
+    compact = "".join(ch for ch in str(value).strip().lower() if ch.isalnum())
+    aliases = {
+        "5m": "5m", "5min": "5m", "5mins": "5m", "5minute": "5m",
+        "5minutes": "5m", "300s": "5m", "300sec": "5m",
+        "15m": "15m", "15min": "15m", "15mins": "15m", "15minute": "15m",
+        "15minutes": "15m", "900s": "15m", "900sec": "15m",
+        "1h": "1h", "1hr": "1h", "1hour": "1h", "60m": "1h",
+        "60min": "1h", "60minute": "1h", "60minutes": "1h", "3600s": "1h",
+    }
+    return aliases.get(compact)
+
+
+def _market_categories(source: dict[str, Any]) -> list[str]:
+    market = str(source.get("market", "")).upper()
+    categories: list[str] = []
+    if "BTC" in market:
+        categories.append("BTC")
+    if "XAUUSD" in market or "GOLD" in market:
+        categories.append("XAUUSD")
+    if any(token in market for token in ("COMEX", "GC", "MGC")):
+        categories.append("COMEX_GC_MGC")
+    return categories or ["OTHER"]
+
+
+def _build_timeframe_views(
+    sources: list[dict[str, Any]],
+) -> tuple[dict[str, dict[str, list[dict[str, Any]]]], dict[str, dict[str, int]]]:
+    """Build separate 5m/15m/1h views using explicitly tagged source metrics only."""
+    frames = {
+        timeframe: {market: [] for market in MARKET_BUCKETS}
+        for timeframe in TARGET_TIMEFRAMES
+    }
+    for source in sources:
+        grouped: dict[str, list[dict[str, Any]]] = {
+            timeframe: [] for timeframe in TARGET_TIMEFRAMES
+        }
+        for metric in source.get("metrics") or []:
+            timeframe = _normalize_timeframe(metric.get("timeframe"))
+            if timeframe in grouped:
+                grouped[timeframe].append(metric)
+        for timeframe, metrics in grouped.items():
+            if not metrics:
+                continue
+            entry = {
+                key: source[key]
+                for key in (
+                    "source_id", "provider", "market", "captured_at_utc",
+                    "source_as_of_hint", "freshness_class", "instrument_scope", "status",
+                )
+                if key in source
+            }
+            entry["metrics"] = metrics
+            entry["metric_count"] = len(metrics)
+            for market in _market_categories(source):
+                frames[timeframe][market].append(entry)
+
+    coverage = {
+        timeframe: {
+            market: sum(len(record["metrics"]) for record in records)
+            for market, records in markets.items()
+        }
+        for timeframe, markets in frames.items()
+    }
+    return frames, coverage
 
 
 def now_utc() -> datetime:
@@ -90,6 +162,7 @@ def build_snapshot(
     created = (generated_at or now_utc()).astimezone(timezone.utc)
     compact_sources = [_compact_source(source) for source in sources]
     market_buckets = _market_buckets(compact_sources)
+    timeframe_views, timeframe_coverage = _build_timeframe_views(compact_sources)
     status_counts: dict[str, int] = {}
     eligible_count = 0
     for source in compact_sources:
@@ -104,11 +177,14 @@ def build_snapshot(
         "generated_at_utc": iso_utc(created),
         "expires_at_utc": iso_utc(created + timedelta(seconds=ttl_seconds)),
         "ttl_seconds": ttl_seconds,
+        "refresh_interval_seconds": REFRESH_INTERVAL_SECONDS,
         "purpose": "Research summary only. Not a trade execution instruction.",
         "source_count": len(compact_sources),
         "eligible_source_count": eligible_count,
         "status_counts": status_counts,
         "markets": market_buckets,
+        "timeframes": timeframe_views,
+        "timeframe_coverage": timeframe_coverage,
         "sources": compact_sources,
     }
     canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -123,6 +199,8 @@ def validate_snapshot(snapshot: dict[str, Any], *, now: datetime | None = None) 
         raise ValueError("Unsupported snapshot schema")
     if snapshot.get("project") != "PlatformsApp":
         raise ValueError("Snapshot project mismatch")
+    if snapshot.get("refresh_interval_seconds") != REFRESH_INTERVAL_SECONDS:
+        raise ValueError("Snapshot refresh interval mismatch")
     ttl = snapshot.get("ttl_seconds")
     if not isinstance(ttl, int) or ttl < 1 or ttl > DEFAULT_TTL_SECONDS:
         raise ValueError("Invalid snapshot TTL")
@@ -147,6 +225,23 @@ def validate_snapshot(snapshot: dict[str, Any], *, now: datetime | None = None) 
         quality = source.get("quality", {})
         if quality.get("downstream_eligible") and not source.get("metrics"):
             raise ValueError("Source marked eligible without usable metrics")
+    timeframes = snapshot.get("timeframes")
+    if not isinstance(timeframes, dict) or set(timeframes) != set(TARGET_TIMEFRAMES):
+        raise ValueError("Snapshot timeframe views are invalid")
+    for timeframe, markets in timeframes.items():
+        if not isinstance(markets, dict) or set(markets) != set(MARKET_BUCKETS):
+            raise ValueError(f"Invalid market buckets for timeframe {timeframe}")
+        for records in markets.values():
+            if not isinstance(records, list):
+                raise ValueError(f"Invalid records for timeframe {timeframe}")
+            for record in records:
+                if not isinstance(record, dict) or not isinstance(record.get("metrics"), list):
+                    raise ValueError(f"Invalid source view for timeframe {timeframe}")
+                if not record["metrics"] or any(
+                    _normalize_timeframe(metric.get("timeframe")) != timeframe
+                    for metric in record["metrics"]
+                ):
+                    raise ValueError(f"Timeframe view contains an untagged or mismatched metric: {timeframe}")
     expected = snapshot.get("content_sha256")
     body = {key: value for key, value in snapshot.items() if key != "content_sha256"}
     canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
