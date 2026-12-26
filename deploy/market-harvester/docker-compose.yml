@@ -21,6 +21,12 @@ services:
       MARKET_HEALTH_FILE: /app/runtime/worker_health.json
     volumes:
       - ./runtime:/app/runtime
+    healthcheck:
+      test: ["CMD", "python", "-m", "research_harvester.service_worker", "--health-check"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
     logging:
       driver: json-file
       options:
