@@ -121,6 +121,28 @@ class SourceQualityTests(unittest.TestCase):
         }
         self.assertNotIn("funding_rate", frame_fields)
 
+    def test_cryptosignalapp_keeps_framed_btc_metrics_and_excludes_other_symbols(self):
+        source = {
+            "source_id": "cryptosignalapp",
+            "status": "captured_public_page",
+            "market": "BTC",
+            "metrics": [
+                {"field": "symbol", "value": "BTC", "json_path": "$.rows[0].symbol"},
+                {"field": "direction", "value": "buy", "timeframe": "5m", "json_path": "$.rows[0].timeframes.5m.direction"},
+                {"field": "rsi", "value": 63, "timeframe": "5m", "json_path": "$.rows[0].timeframes.5m.rsi"},
+                {"field": "symbol", "value": "ETH", "json_path": "$.rows[1].symbol"},
+                {"field": "direction", "value": "sell", "timeframe": "5m", "json_path": "$.rows[1].timeframes.5m.direction"},
+            ],
+            "page_text_excerpt": "CryptoSignalAPP",
+            "pages": [{"http_status": 200}],
+        }
+        result = normalize_source(source)
+        fields = {(metric["field"], metric["value"]) for metric in result["metrics"]}
+        self.assertIn(("direction", "buy"), fields)
+        self.assertIn(("rsi", 63), fields)
+        self.assertNotIn(("direction", "sell"), fields)
+        self.assertTrue(result["quality"]["downstream_eligible"])
+
     def test_summary_compacts_evidence_and_keeps_only_consumer_fields(self):
         source = {
             "source_id": "btc-test",
