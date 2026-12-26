@@ -82,7 +82,8 @@
         "as_of",
         "timeframe"
       ],
-      "caution": "A 15-minute sentiment index. It is a context feature, not an entry trigger or a probability of price direction."
+      "target_timeframes": ["5m", "15m", "1h"],
+      "caution": "Only explicitly published 5m/15m/1h readings are retained. Update cadence is not measurement timeframe; sentiment is context, not an entry trigger or a probability of direction."
     },
     {
       "id": "cryptosignalapp",
@@ -104,7 +105,8 @@
         "resistance",
         "as_of"
       ],
-      "caution": "Official page lists 5m and 15m among its analysis timeframes, refreshed hourly. It reports indicator readings, not a guaranteed or independent future-price prediction."
+      "target_timeframes": ["5m", "15m", "1h"],
+      "caution": "Keep distinct 5m/15m/1h readings only when the public data explicitly declares each timeframe. Hourly page refresh does not turn all values into an hourly signal; indicator readings are not guaranteed independent forecasts."
     },
     {
       "id": "gt3ai",
@@ -269,7 +271,8 @@
         "zone",
         "as_of"
       ],
-      "caution": "Published horizons are D1/H4/H1, recomputed on candle close. Not a source for M1/M5 predictions; retain each timeframe independently."
+      "target_timeframes": ["1h"],
+      "caution": "Published horizons include D1/H4/H1. Only explicitly labelled H1 measurements enter the 1h view; D1/H4 are not relabelled as 5m or 15m."
     }
   ]
 }
