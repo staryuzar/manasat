@@ -165,5 +165,31 @@ class SourceQualityTests(unittest.TestCase):
         self.assertEqual(snapshot["eligible_source_count"], 1)
 
 
+    def test_public_api_candle_sources_preserve_timeframe_metrics(self):
+        for source_id, market in (
+            ("binance_btc_spot", "BTCUSDT_SPOT"),
+            ("xaus_gold_spot", "XAUUSD_SPOT"),
+        ):
+            source = {
+                "source_id": source_id,
+                "status": "structured_market_data_captured",
+                "market": market,
+                "instrument_scope": "explicit instrument basis",
+                "metrics": [
+                    {"field": "latest_close", "value": 4200.0, "timeframe": "5m"},
+                    {"field": "technical_bias", "value": "BULLISH", "timeframe": "15m"},
+                    {"field": "rsi_14", "value": 58.2, "timeframe": "1h"},
+                ],
+                "pages": [{"http_status": 200}],
+            }
+            result = normalize_source(source)
+            self.assertEqual(len(result["metrics"]), 3)
+            self.assertTrue(result["quality"]["downstream_eligible"])
+            snapshot = build_snapshot([result])
+            validate_snapshot(snapshot)
+            bucket = "BTC" if "BTC" in market else "XAUUSD"
+            self.assertEqual(len(snapshot["timeframes"]["5m"][bucket]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
