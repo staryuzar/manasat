@@ -16,7 +16,7 @@ from typing import Any
 
 from .harvest import run_harvest, write_outputs
 from .quality import normalize_results
-from .summary_protocol import build_snapshot, validate_snapshot, write_snapshot_atomic
+from .summary_protocol import DEFAULT_TTL_SECONDS, build_snapshot, validate_snapshot, write_snapshot_atomic
 
 
 def _github_headers(token: str) -> dict[str, str]:
@@ -106,7 +106,7 @@ def run_cycle(
     normalized = normalize_results(captured)
     write_outputs(normalized, output_dir)
 
-    snapshot = build_snapshot(normalized, ttl_seconds=30)
+    snapshot = build_snapshot(normalized, ttl_seconds=DEFAULT_TTL_SECONDS)
     summary_path = write_snapshot_atomic(snapshot, output_dir / "latest_summary.json")
     reloaded = json.loads(summary_path.read_text(encoding="utf-8"))
     validate_snapshot(reloaded)
@@ -149,7 +149,7 @@ def run_cycle(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Capture public PlatformsApp sources, validate and publish compact 30-second summaries."
+        description="Capture public PlatformsApp sources, validate and publish five-minute market summaries."
     )
     parser.add_argument("--output-dir", default="output")
     parser.add_argument("--include-paid-api", action="store_true")
