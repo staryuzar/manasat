@@ -1,0 +1,10 @@
+.git
+.github
+**/.env
+**/runtime
+**/output
+**/__pycache__
+*.pyc
+*.pyo
+*.sqlite
+*.db
