@@ -9,7 +9,7 @@ FRESHNESS = {
     "newhedge": "paid API; refresh cadence depends on selected dataset",
     "fmchart": "site states 5-minute updates; parsed publication timestamp retained",
     "sentideck": "endpoint-specific; source timestamps retained when exposed",
-    "cfgi": "site states 15-minute updates",
+    "cfgi": "15-minute index publication; source update cadence is separate from measurement timeframe",
     "cryptosignalapp": "site states hourly updates; broad crypto basket, not BTC-only",
     "gt3ai": "not established from public capture",
     "blockscholes": "public page only; structured streaming requires separate access",
@@ -17,7 +17,7 @@ FRESHNESS = {
     "gofxai": "public transparency page only; no signal history observed in this capture",
     "xauusdglobal": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
     "icc_terminal": "public product page/stats only; live chart setups not exposed in this public capture",
-    "levelengine": "D1 levels; not an intraday M1/M5/M15 source",
+    "levelengine": "D1/H4/H1 levels; only explicitly labelled H1 measurements enter the 1h view",
 }
 
 
@@ -86,15 +86,14 @@ def _parse_fmchart(text: str) -> tuple[list[dict[str, Any]], str | None]:
 
 def _parse_cfgi(text: str) -> tuple[list[dict[str, Any]], str | None]:
     metrics: list[dict[str, Any]] = []
-    mapping = {"daily": "1d", "4-hour": "4h", "1-hour": "1h", "15-minute": "15m"}
+    mapping = {"5-minute": "5m", "15-minute": "15m", "1-hour": "1h"}
     pattern = re.compile(
-        r"\b(daily|4-hour|1-hour|15-minute)\s+Bitcoin Fear and Greed Index:\s*"
+        r"\b(5-minute|15-minute|1-hour)\s+Bitcoin Fear and Greed Index:\s*"
         r"(\d{1,3})/100,\s*showing\s*(Extreme Fear|Fear|Neutral|Greed|Extreme Greed)",
         re.I
     )
     for match in pattern.finditer(text):
-        label = match.group(1).lower()
-        timeframe = mapping[label]
+        timeframe = mapping[match.group(1).lower()]
         metrics.extend([
             _metric("sentiment_score", int(match.group(2)), raw_key="CFGI Bitcoin Fear & Greed score",
                     path=f"visible_text.{timeframe}.score", unit="0_to_100", timeframe=timeframe),
@@ -110,6 +109,7 @@ def _parse_cfgi(text: str) -> tuple[list[dict[str, Any]], str | None]:
         except ValueError:
             as_of = f"{stamp.group(1)}, {stamp.group(2)} UTC"
     return metrics, as_of
+
 
 
 def _parse_cryptosignalapp(text: str) -> tuple[list[dict[str, Any]], str | None]:
@@ -246,7 +246,7 @@ def normalize_source(source: dict[str, Any]) -> dict[str, Any]:
             item for item in original_metrics
             if item.get("field") in {"symbol", "timeframe", "buy_above", "sell_below", "support_levels", "resistance_levels", "support", "resistance"}
         ]
-        result["instrument_scope"] = "XAUUSD daily directional levels (D1), not an M1/M5/M15 signal"
+        result["instrument_scope"] = "XAUUSD directional levels; H1 may enter the 1h view, D1/H4 stay higher-timeframe context"
     elif source_id == "newhedge":
         result["metrics"] = original_metrics
         result["instrument_scope"] = "BTC perpetual/options; paid API opt-in only"
