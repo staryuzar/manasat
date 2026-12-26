@@ -43,7 +43,7 @@ class HarvesterTests(unittest.TestCase):
         self.assertIn(("rsi", "5m"), actual)
         self.assertIn(("direction", "15m"), actual)
         self.assertIn(("direction", "1h"), actual)
-        self.assertNotIn(("direction", None), actual)
+        self.assertIn(("direction", None), actual)  # "hourly" is not assumed to mean the 1h timeframe
 
     def test_payload_summary_does_not_copy_payload_values(self):
         summary = describe_payload({"secret_value": "should not be copied", "price": 42})
