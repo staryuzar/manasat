@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "snapshot_id": "9217efbd-879a-4995-8b03-18211a77ae29",
+  "snapshot_id": "7bb499bc-b51e-4640-bf0f-61445f071439",
   "project": "PlatformsApp",
-  "generated_at_utc": "2026-12-25T23:39:24.487Z",
-  "expires_at_utc": "2026-12-25T23:39:54.487Z",
+  "generated_at_utc": "2026-12-26T00:06:05.698Z",
+  "expires_at_utc": "2026-12-26T00:06:35.698Z",
   "ttl_seconds": 30,
   "purpose": "Research summary only. Not a trade execution instruction.",
   "source_count": 12,
@@ -24,7 +24,7 @@
         "tier": "A",
         "status": "paid_api_disabled",
         "transport_status": "paid_api_disabled",
-        "captured_at_utc": "2026-12-25T23:39:09Z",
+        "captured_at_utc": "2026-12-26T00:05:50Z",
         "freshness_class": "paid API; refresh cadence depends on selected dataset",
         "instrument_scope": "BTC perpetual/options; paid API opt-in only",
         "capture_mode": "not_requested",
@@ -45,8 +45,8 @@
         "tier": "A",
         "status": "public_text_metrics_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:09Z",
-        "source_as_of_hint": "2026-12-25T23:30:00Z",
+        "captured_at_utc": "2026-12-26T00:05:50Z",
+        "source_as_of_hint": "2026-12-26T00:00:00Z",
         "freshness_class": "site states 5-minute updates; parsed publication timestamp retained",
         "instrument_scope": "BTC perpetual; aggregates across the provider's tracked exchanges",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -62,7 +62,7 @@
           {
             "field": "open_interest_change",
             "raw_key": "24h change",
-            "value": 5.5,
+            "value": 5.89,
             "json_path": "visible_text.open_interest_change",
             "evidence": "regex_visible_text",
             "unit": "percent_24h"
@@ -78,7 +78,7 @@
           {
             "field": "futures_volume",
             "raw_key": "24h futures volume",
-            "value": 43230000000.0,
+            "value": 42820000000.0,
             "json_path": "visible_text.futures_volume",
             "evidence": "regex_visible_text",
             "unit": "USD_24h"
@@ -86,7 +86,7 @@
           {
             "field": "funding_rate",
             "raw_key": "OI-weighted funding rate",
-            "value": 0.0053,
+            "value": 0.003,
             "json_path": "visible_text.funding_rate",
             "evidence": "regex_visible_text",
             "unit": "percent_per_8h"
@@ -123,7 +123,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:09Z",
+        "captured_at_utc": "2026-12-26T00:05:50Z",
         "source_as_of_hint": null,
         "freshness_class": "endpoint-specific; source timestamps retained when exposed",
         "instrument_scope": "BTC-specific price/bias and BTC options context where exposed",
@@ -139,21 +139,21 @@
           {
             "field": "price",
             "raw_key": "price",
-            "value": 49923.8495776938,
+            "value": 49893.485103527455,
             "json_path": "$.coins[0].price",
             "evidence": "json_key_match"
           },
           {
             "field": "volatility_skew",
             "raw_key": "skew",
-            "value": 9.11,
+            "value": 8.99,
             "json_path": "$.optionsSkew.skew",
             "evidence": "json_key_match"
           },
           {
             "field": "implied_volatility",
             "raw_key": "atmIv",
-            "value": 56.6,
+            "value": 56.5,
             "json_path": "$.optionsSkew.atmIv",
             "evidence": "json_key_match"
           },
@@ -174,7 +174,7 @@
           {
             "field": "direction",
             "raw_key": "bias",
-            "value": "FLAT",
+            "value": "SHORT",
             "json_path": "$.bias",
             "evidence": "json_key_match"
           }
@@ -202,8 +202,8 @@
         "tier": "A",
         "status": "public_text_metrics_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:09Z",
-        "source_as_of_hint": "2026-12-25T23:21:00Z",
+        "captured_at_utc": "2026-12-26T00:05:50Z",
+        "source_as_of_hint": "2026-12-25T23:53:00Z",
         "freshness_class": "site states 15-minute updates",
         "instrument_scope": "Bitcoin Fear & Greed sentiment, by 1D/4H/1H/15M timeframe",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -211,7 +211,7 @@
           {
             "field": "sentiment_score",
             "raw_key": "CFGI Bitcoin Fear & Greed score",
-            "value": 57,
+            "value": 56,
             "json_path": "visible_text.1d.score",
             "evidence": "regex_visible_text",
             "unit": "0_to_100",
@@ -228,7 +228,7 @@
           {
             "field": "sentiment_score",
             "raw_key": "CFGI Bitcoin Fear & Greed score",
-            "value": 57,
+            "value": 56,
             "json_path": "visible_text.4h.score",
             "evidence": "regex_visible_text",
             "unit": "0_to_100",
@@ -245,7 +245,7 @@
           {
             "field": "sentiment_score",
             "raw_key": "CFGI Bitcoin Fear & Greed score",
-            "value": 64,
+            "value": 63,
             "json_path": "visible_text.1h.score",
             "evidence": "regex_visible_text",
             "unit": "0_to_100",
@@ -262,7 +262,7 @@
           {
             "field": "sentiment_score",
             "raw_key": "CFGI Bitcoin Fear & Greed score",
-            "value": 59,
+            "value": 51,
             "json_path": "visible_text.15m.score",
             "evidence": "regex_visible_text",
             "unit": "0_to_100",
@@ -287,7 +287,7 @@
             "requested_url": "https://cfgi.io/bitcoin-fear-greed-index/",
             "final_url": "https://cfgi.io/bitcoin-fear-greed-index/",
             "http_status": 200,
-            "title": "Bitcoin Fear and Greed Index Today: 57 (Neutral)"
+            "title": "Bitcoin Fear and Greed Index Today: 56 (Neutral)"
           }
         ],
         "notes": "A 15-minute sentiment index. It is a context feature, not an entry trigger or a probability of price direction."
@@ -300,7 +300,7 @@
         "tier": "A",
         "status": "public_text_metrics_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:12Z",
+        "captured_at_utc": "2026-12-26T00:05:53Z",
         "source_as_of_hint": "2026-12-25T23:27:00Z",
         "freshness_class": "site states hourly updates; broad crypto basket, not BTC-only",
         "instrument_scope": "Broad crypto market breadth across many coins; not a BTC-only signal",
@@ -394,7 +394,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:12Z",
+        "captured_at_utc": "2026-12-26T00:05:53Z",
         "source_as_of_hint": null,
         "freshness_class": "not established from public capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -422,7 +422,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:12Z",
+        "captured_at_utc": "2026-12-26T00:05:53Z",
         "source_as_of_hint": null,
         "freshness_class": "public page only; structured streaming requires separate access",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -456,7 +456,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:15Z",
+        "captured_at_utc": "2026-12-26T00:05:56Z",
         "source_as_of_hint": null,
         "freshness_class": "public transparency page only; no signal history observed in this capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -484,7 +484,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:19Z",
+        "captured_at_utc": "2026-12-26T00:06:00Z",
         "source_as_of_hint": null,
         "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -514,7 +514,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:15Z",
+        "captured_at_utc": "2026-12-26T00:05:56Z",
         "source_as_of_hint": null,
         "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
         "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
@@ -546,6 +546,209 @@
             "raw_key": "basis",
             "value": -14.98,
             "json_path": "$.basis",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "symbol",
+            "raw_key": "symbol",
+            "value": "XAUUSD",
+            "json_path": "$.symbol",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3707.32,
+            "json_path": "$.rows[0].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3710.55,
+            "json_path": "$.rows[0].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "sl",
+            "json_path": "$.rows[0].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.rows[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.rows[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3707.21,
+            "json_path": "$.rows[1].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3704.12,
+            "json_path": "$.rows[1].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "be",
+            "json_path": "$.rows[1].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.rows[2].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.rows[2].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3709.88,
+            "json_path": "$.rows[2].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3707.05,
+            "json_path": "$.rows[2].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "be",
+            "json_path": "$.rows[2].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[3].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[3].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3707.8,
+            "json_path": "$.rows[3].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3711.55,
+            "json_path": "$.rows[3].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "sl",
+            "json_path": "$.rows[3].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[4].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[4].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3711.92,
+            "json_path": "$.rows[4].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3714.55,
+            "json_path": "$.rows[4].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "be",
+            "json_path": "$.rows[4].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[5].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[5].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3711.92,
+            "json_path": "$.rows[5].entry",
             "evidence": "json_key_match"
           },
           {
@@ -666,209 +869,6 @@
             "value": "long",
             "json_path": "$.closed[5].side",
             "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "SL",
-            "json_path": "$.closed[5].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": 1,
-            "json_path": "$.closed[6].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "long",
-            "json_path": "$.closed[6].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "SL",
-            "json_path": "$.closed[6].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[7].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[7].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "SL",
-            "json_path": "$.closed[7].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[8].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[8].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "TP1+BE",
-            "json_path": "$.closed[8].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": 1,
-            "json_path": "$.closed[9].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "long",
-            "json_path": "$.closed[9].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "SL",
-            "json_path": "$.closed[9].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[10].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[10].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "TP1+BE",
-            "json_path": "$.closed[10].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[11].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[11].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "TP2",
-            "json_path": "$.closed[11].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[12].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[12].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "symbol",
-            "raw_key": "symbol",
-            "value": "XAUUSD",
-            "json_path": "$.symbol",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.rows[0].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.rows[0].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "entry",
-            "raw_key": "entry",
-            "value": 3707.32,
-            "json_path": "$.rows[0].entry",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "stop_loss",
-            "raw_key": "sl",
-            "value": 3710.55,
-            "json_path": "$.rows[0].sl",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "sl",
-            "json_path": "$.rows[0].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": 1,
-            "json_path": "$.rows[1].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "long",
-            "json_path": "$.rows[1].side",
-            "evidence": "json_key_match"
           }
         ],
         "quality": {
@@ -900,7 +900,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:15Z",
+        "captured_at_utc": "2026-12-26T00:05:56Z",
         "source_as_of_hint": null,
         "freshness_class": "public transparency page only; no signal history observed in this capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -928,7 +928,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:18Z",
+        "captured_at_utc": "2026-12-26T00:05:59Z",
         "source_as_of_hint": null,
         "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
         "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
@@ -951,7 +951,7 @@
           {
             "field": "as_of",
             "raw_key": "updatedAt",
-            "value": "2026-12-25T23:39:12Z",
+            "value": "2026-12-26T00:05:43Z",
             "json_path": "$.updatedAt",
             "evidence": "json_key_match"
           }
@@ -979,7 +979,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:19Z",
+        "captured_at_utc": "2026-12-26T00:06:00Z",
         "source_as_of_hint": null,
         "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -1007,7 +1007,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:21Z",
+        "captured_at_utc": "2026-12-26T00:06:02Z",
         "source_as_of_hint": null,
         "freshness_class": "D1 levels; not an intraday M1/M5/M15 source",
         "instrument_scope": "XAUUSD daily directional levels (D1), not an M1/M5/M15 signal",
@@ -1067,7 +1067,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:15Z",
+        "captured_at_utc": "2026-12-26T00:05:56Z",
         "source_as_of_hint": null,
         "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
         "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
@@ -1099,6 +1099,209 @@
             "raw_key": "basis",
             "value": -14.98,
             "json_path": "$.basis",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "symbol",
+            "raw_key": "symbol",
+            "value": "XAUUSD",
+            "json_path": "$.symbol",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[0].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3707.32,
+            "json_path": "$.rows[0].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3710.55,
+            "json_path": "$.rows[0].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "sl",
+            "json_path": "$.rows[0].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.rows[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.rows[1].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3707.21,
+            "json_path": "$.rows[1].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3704.12,
+            "json_path": "$.rows[1].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "be",
+            "json_path": "$.rows[1].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": 1,
+            "json_path": "$.rows[2].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "long",
+            "json_path": "$.rows[2].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3709.88,
+            "json_path": "$.rows[2].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3707.05,
+            "json_path": "$.rows[2].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "be",
+            "json_path": "$.rows[2].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[3].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[3].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3707.8,
+            "json_path": "$.rows[3].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3711.55,
+            "json_path": "$.rows[3].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "sl",
+            "json_path": "$.rows[3].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[4].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[4].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3711.92,
+            "json_path": "$.rows[4].entry",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "stop_loss",
+            "raw_key": "sl",
+            "value": 3714.55,
+            "json_path": "$.rows[4].sl",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "be",
+            "json_path": "$.rows[4].status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "side",
+            "raw_key": "side",
+            "value": -1,
+            "json_path": "$.rows[5].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "direction",
+            "raw_key": "side",
+            "value": "short",
+            "json_path": "$.rows[5].side",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "entry",
+            "raw_key": "entry",
+            "value": 3711.92,
+            "json_path": "$.rows[5].entry",
             "evidence": "json_key_match"
           },
           {
@@ -1219,209 +1422,6 @@
             "value": "long",
             "json_path": "$.closed[5].side",
             "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "SL",
-            "json_path": "$.closed[5].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": 1,
-            "json_path": "$.closed[6].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "long",
-            "json_path": "$.closed[6].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "SL",
-            "json_path": "$.closed[6].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[7].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[7].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "SL",
-            "json_path": "$.closed[7].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[8].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[8].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "TP1+BE",
-            "json_path": "$.closed[8].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": 1,
-            "json_path": "$.closed[9].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "long",
-            "json_path": "$.closed[9].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "SL",
-            "json_path": "$.closed[9].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[10].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[10].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "TP1+BE",
-            "json_path": "$.closed[10].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[11].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[11].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "TP2",
-            "json_path": "$.closed[11].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.closed[12].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.closed[12].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "symbol",
-            "raw_key": "symbol",
-            "value": "XAUUSD",
-            "json_path": "$.symbol",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": -1,
-            "json_path": "$.rows[0].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "short",
-            "json_path": "$.rows[0].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "entry",
-            "raw_key": "entry",
-            "value": 3707.32,
-            "json_path": "$.rows[0].entry",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "stop_loss",
-            "raw_key": "sl",
-            "value": 3710.55,
-            "json_path": "$.rows[0].sl",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "sl",
-            "json_path": "$.rows[0].status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "side",
-            "raw_key": "side",
-            "value": 1,
-            "json_path": "$.rows[1].side",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "side",
-            "value": "long",
-            "json_path": "$.rows[1].side",
-            "evidence": "json_key_match"
           }
         ],
         "quality": {
@@ -1453,7 +1453,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-25T23:39:18Z",
+        "captured_at_utc": "2026-12-26T00:05:59Z",
         "source_as_of_hint": null,
         "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
         "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
@@ -1476,7 +1476,7 @@
           {
             "field": "as_of",
             "raw_key": "updatedAt",
-            "value": "2026-12-25T23:39:12Z",
+            "value": "2026-12-26T00:05:43Z",
             "json_path": "$.updatedAt",
             "evidence": "json_key_match"
           }
@@ -1508,7 +1508,7 @@
       "tier": "A",
       "status": "paid_api_disabled",
       "transport_status": "paid_api_disabled",
-      "captured_at_utc": "2026-12-25T23:39:09Z",
+      "captured_at_utc": "2026-12-26T00:05:50Z",
       "freshness_class": "paid API; refresh cadence depends on selected dataset",
       "instrument_scope": "BTC perpetual/options; paid API opt-in only",
       "capture_mode": "not_requested",
@@ -1529,8 +1529,8 @@
       "tier": "A",
       "status": "public_text_metrics_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:09Z",
-      "source_as_of_hint": "2026-12-25T23:30:00Z",
+      "captured_at_utc": "2026-12-26T00:05:50Z",
+      "source_as_of_hint": "2026-12-26T00:00:00Z",
       "freshness_class": "site states 5-minute updates; parsed publication timestamp retained",
       "instrument_scope": "BTC perpetual; aggregates across the provider's tracked exchanges",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -1546,7 +1546,7 @@
         {
           "field": "open_interest_change",
           "raw_key": "24h change",
-          "value": 5.5,
+          "value": 5.89,
           "json_path": "visible_text.open_interest_change",
           "evidence": "regex_visible_text",
           "unit": "percent_24h"
@@ -1562,7 +1562,7 @@
         {
           "field": "futures_volume",
           "raw_key": "24h futures volume",
-          "value": 43230000000.0,
+          "value": 42820000000.0,
           "json_path": "visible_text.futures_volume",
           "evidence": "regex_visible_text",
           "unit": "USD_24h"
@@ -1570,7 +1570,7 @@
         {
           "field": "funding_rate",
           "raw_key": "OI-weighted funding rate",
-          "value": 0.0053,
+          "value": 0.003,
           "json_path": "visible_text.funding_rate",
           "evidence": "regex_visible_text",
           "unit": "percent_per_8h"
@@ -1607,7 +1607,7 @@
       "tier": "A",
       "status": "structured_market_data_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:09Z",
+      "captured_at_utc": "2026-12-26T00:05:50Z",
       "source_as_of_hint": null,
       "freshness_class": "endpoint-specific; source timestamps retained when exposed",
       "instrument_scope": "BTC-specific price/bias and BTC options context where exposed",
@@ -1623,21 +1623,21 @@
         {
           "field": "price",
           "raw_key": "price",
-          "value": 49923.8495776938,
+          "value": 49893.485103527455,
           "json_path": "$.coins[0].price",
           "evidence": "json_key_match"
         },
         {
           "field": "volatility_skew",
           "raw_key": "skew",
-          "value": 9.11,
+          "value": 8.99,
           "json_path": "$.optionsSkew.skew",
           "evidence": "json_key_match"
         },
         {
           "field": "implied_volatility",
           "raw_key": "atmIv",
-          "value": 56.6,
+          "value": 56.5,
           "json_path": "$.optionsSkew.atmIv",
           "evidence": "json_key_match"
         },
@@ -1658,7 +1658,7 @@
         {
           "field": "direction",
           "raw_key": "bias",
-          "value": "FLAT",
+          "value": "SHORT",
           "json_path": "$.bias",
           "evidence": "json_key_match"
         }
@@ -1686,8 +1686,8 @@
       "tier": "A",
       "status": "public_text_metrics_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:09Z",
-      "source_as_of_hint": "2026-12-25T23:21:00Z",
+      "captured_at_utc": "2026-12-26T00:05:50Z",
+      "source_as_of_hint": "2026-12-25T23:53:00Z",
       "freshness_class": "site states 15-minute updates",
       "instrument_scope": "Bitcoin Fear & Greed sentiment, by 1D/4H/1H/15M timeframe",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -1695,7 +1695,7 @@
         {
           "field": "sentiment_score",
           "raw_key": "CFGI Bitcoin Fear & Greed score",
-          "value": 57,
+          "value": 56,
           "json_path": "visible_text.1d.score",
           "evidence": "regex_visible_text",
           "unit": "0_to_100",
@@ -1712,7 +1712,7 @@
         {
           "field": "sentiment_score",
           "raw_key": "CFGI Bitcoin Fear & Greed score",
-          "value": 57,
+          "value": 56,
           "json_path": "visible_text.4h.score",
           "evidence": "regex_visible_text",
           "unit": "0_to_100",
@@ -1729,7 +1729,7 @@
         {
           "field": "sentiment_score",
           "raw_key": "CFGI Bitcoin Fear & Greed score",
-          "value": 64,
+          "value": 63,
           "json_path": "visible_text.1h.score",
           "evidence": "regex_visible_text",
           "unit": "0_to_100",
@@ -1746,7 +1746,7 @@
         {
           "field": "sentiment_score",
           "raw_key": "CFGI Bitcoin Fear & Greed score",
-          "value": 59,
+          "value": 51,
           "json_path": "visible_text.15m.score",
           "evidence": "regex_visible_text",
           "unit": "0_to_100",
@@ -1771,7 +1771,7 @@
           "requested_url": "https://cfgi.io/bitcoin-fear-greed-index/",
           "final_url": "https://cfgi.io/bitcoin-fear-greed-index/",
           "http_status": 200,
-          "title": "Bitcoin Fear and Greed Index Today: 57 (Neutral)"
+          "title": "Bitcoin Fear and Greed Index Today: 56 (Neutral)"
         }
       ],
       "notes": "A 15-minute sentiment index. It is a context feature, not an entry trigger or a probability of price direction."
@@ -1784,7 +1784,7 @@
       "tier": "A",
       "status": "public_text_metrics_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:12Z",
+      "captured_at_utc": "2026-12-26T00:05:53Z",
       "source_as_of_hint": "2026-12-25T23:27:00Z",
       "freshness_class": "site states hourly updates; broad crypto basket, not BTC-only",
       "instrument_scope": "Broad crypto market breadth across many coins; not a BTC-only signal",
@@ -1878,7 +1878,7 @@
       "tier": "A",
       "status": "public_page_text_only_no_usable_metrics",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:12Z",
+      "captured_at_utc": "2026-12-26T00:05:53Z",
       "source_as_of_hint": null,
       "freshness_class": "not established from public capture",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -1906,7 +1906,7 @@
       "tier": "A",
       "status": "public_page_text_only_no_usable_metrics",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:12Z",
+      "captured_at_utc": "2026-12-26T00:05:53Z",
       "source_as_of_hint": null,
       "freshness_class": "public page only; structured streaming requires separate access",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -1940,7 +1940,7 @@
       "tier": "A",
       "status": "structured_market_data_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:15Z",
+      "captured_at_utc": "2026-12-26T00:05:56Z",
       "source_as_of_hint": null,
       "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
       "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
@@ -1972,6 +1972,209 @@
           "raw_key": "basis",
           "value": -14.98,
           "json_path": "$.basis",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "symbol",
+          "raw_key": "symbol",
+          "value": "XAUUSD",
+          "json_path": "$.symbol",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.rows[0].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.rows[0].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "entry",
+          "raw_key": "entry",
+          "value": 3707.32,
+          "json_path": "$.rows[0].entry",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "stop_loss",
+          "raw_key": "sl",
+          "value": 3710.55,
+          "json_path": "$.rows[0].sl",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "sl",
+          "json_path": "$.rows[0].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": 1,
+          "json_path": "$.rows[1].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "long",
+          "json_path": "$.rows[1].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "entry",
+          "raw_key": "entry",
+          "value": 3707.21,
+          "json_path": "$.rows[1].entry",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "stop_loss",
+          "raw_key": "sl",
+          "value": 3704.12,
+          "json_path": "$.rows[1].sl",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "be",
+          "json_path": "$.rows[1].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": 1,
+          "json_path": "$.rows[2].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "long",
+          "json_path": "$.rows[2].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "entry",
+          "raw_key": "entry",
+          "value": 3709.88,
+          "json_path": "$.rows[2].entry",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "stop_loss",
+          "raw_key": "sl",
+          "value": 3707.05,
+          "json_path": "$.rows[2].sl",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "be",
+          "json_path": "$.rows[2].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.rows[3].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.rows[3].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "entry",
+          "raw_key": "entry",
+          "value": 3707.8,
+          "json_path": "$.rows[3].entry",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "stop_loss",
+          "raw_key": "sl",
+          "value": 3711.55,
+          "json_path": "$.rows[3].sl",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "sl",
+          "json_path": "$.rows[3].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.rows[4].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.rows[4].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "entry",
+          "raw_key": "entry",
+          "value": 3711.92,
+          "json_path": "$.rows[4].entry",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "stop_loss",
+          "raw_key": "sl",
+          "value": 3714.55,
+          "json_path": "$.rows[4].sl",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "be",
+          "json_path": "$.rows[4].status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "side",
+          "raw_key": "side",
+          "value": -1,
+          "json_path": "$.rows[5].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "direction",
+          "raw_key": "side",
+          "value": "short",
+          "json_path": "$.rows[5].side",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "entry",
+          "raw_key": "entry",
+          "value": 3711.92,
+          "json_path": "$.rows[5].entry",
           "evidence": "json_key_match"
         },
         {
@@ -2092,209 +2295,6 @@
           "value": "long",
           "json_path": "$.closed[5].side",
           "evidence": "json_key_match"
-        },
-        {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "SL",
-          "json_path": "$.closed[5].status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": 1,
-          "json_path": "$.closed[6].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "long",
-          "json_path": "$.closed[6].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "SL",
-          "json_path": "$.closed[6].status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": -1,
-          "json_path": "$.closed[7].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "short",
-          "json_path": "$.closed[7].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "SL",
-          "json_path": "$.closed[7].status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": -1,
-          "json_path": "$.closed[8].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "short",
-          "json_path": "$.closed[8].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "TP1+BE",
-          "json_path": "$.closed[8].status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": 1,
-          "json_path": "$.closed[9].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "long",
-          "json_path": "$.closed[9].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "SL",
-          "json_path": "$.closed[9].status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": -1,
-          "json_path": "$.closed[10].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "short",
-          "json_path": "$.closed[10].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "TP1+BE",
-          "json_path": "$.closed[10].status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": -1,
-          "json_path": "$.closed[11].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "short",
-          "json_path": "$.closed[11].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "TP2",
-          "json_path": "$.closed[11].status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": -1,
-          "json_path": "$.closed[12].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "short",
-          "json_path": "$.closed[12].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "symbol",
-          "raw_key": "symbol",
-          "value": "XAUUSD",
-          "json_path": "$.symbol",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": -1,
-          "json_path": "$.rows[0].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "short",
-          "json_path": "$.rows[0].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "entry",
-          "raw_key": "entry",
-          "value": 3707.32,
-          "json_path": "$.rows[0].entry",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "stop_loss",
-          "raw_key": "sl",
-          "value": 3710.55,
-          "json_path": "$.rows[0].sl",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "sl",
-          "json_path": "$.rows[0].status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "side",
-          "raw_key": "side",
-          "value": 1,
-          "json_path": "$.rows[1].side",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "side",
-          "value": "long",
-          "json_path": "$.rows[1].side",
-          "evidence": "json_key_match"
         }
       ],
       "quality": {
@@ -2326,7 +2326,7 @@
       "tier": "A",
       "status": "public_page_text_only_no_usable_metrics",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:15Z",
+      "captured_at_utc": "2026-12-26T00:05:56Z",
       "source_as_of_hint": null,
       "freshness_class": "public transparency page only; no signal history observed in this capture",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -2354,7 +2354,7 @@
       "tier": "A",
       "status": "structured_market_data_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:18Z",
+      "captured_at_utc": "2026-12-26T00:05:59Z",
       "source_as_of_hint": null,
       "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
       "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
@@ -2377,7 +2377,7 @@
         {
           "field": "as_of",
           "raw_key": "updatedAt",
-          "value": "2026-12-25T23:39:12Z",
+          "value": "2026-12-26T00:05:43Z",
           "json_path": "$.updatedAt",
           "evidence": "json_key_match"
         }
@@ -2405,7 +2405,7 @@
       "tier": "A",
       "status": "public_page_text_only_no_usable_metrics",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:19Z",
+      "captured_at_utc": "2026-12-26T00:06:00Z",
       "source_as_of_hint": null,
       "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -2433,7 +2433,7 @@
       "tier": "A",
       "status": "structured_market_data_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-25T23:39:21Z",
+      "captured_at_utc": "2026-12-26T00:06:02Z",
       "source_as_of_hint": null,
       "freshness_class": "D1 levels; not an intraday M1/M5/M15 source",
       "instrument_scope": "XAUUSD daily directional levels (D1), not an M1/M5/M15 signal",
@@ -2484,5 +2484,5 @@
       "notes": "Published horizons are D1/H4/H1, recomputed on candle close. Not a source for M1/M5 predictions; retain each timeframe independently."
     }
   ],
-  "content_sha256": "a78ef2da23ecec7b24ce1f9e21f635cdc6d4bfc3354b8db284e76dd27822a27d"
+  "content_sha256": "5935c117d7a24541cd5f88e288f09ec36c1a44f81d7175048dc1ac71e05d17de"
 }
