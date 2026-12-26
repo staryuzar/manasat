@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "snapshot_id": "65746f68-b573-43fc-8096-d4b8404e7f48",
+  "snapshot_id": "75386692-335f-43aa-a933-6d3d3521c13b",
   "project": "PlatformsApp",
-  "generated_at_utc": "2026-12-26T00:08:10.099Z",
-  "expires_at_utc": "2026-12-26T00:08:40.099Z",
+  "generated_at_utc": "2026-12-26T00:08:35.080Z",
+  "expires_at_utc": "2026-12-26T00:09:05.080Z",
   "ttl_seconds": 30,
   "purpose": "Research summary only. Not a trade execution instruction.",
   "source_count": 12,
@@ -24,7 +24,7 @@
         "tier": "A",
         "status": "paid_api_disabled",
         "transport_status": "paid_api_disabled",
-        "captured_at_utc": "2026-12-26T00:07:55Z",
+        "captured_at_utc": "2026-12-26T00:08:20Z",
         "freshness_class": "paid API; refresh cadence depends on selected dataset",
         "instrument_scope": "BTC perpetual/options; paid API opt-in only",
         "capture_mode": "not_requested",
@@ -45,7 +45,7 @@
         "tier": "A",
         "status": "public_text_metrics_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:07:55Z",
+        "captured_at_utc": "2026-12-26T00:08:20Z",
         "source_as_of_hint": "2026-12-26T00:00:00Z",
         "freshness_class": "site states 5-minute updates; parsed publication timestamp retained",
         "instrument_scope": "BTC perpetual; aggregates across the provider's tracked exchanges",
@@ -123,7 +123,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:07:55Z",
+        "captured_at_utc": "2026-12-26T00:08:20Z",
         "source_as_of_hint": null,
         "freshness_class": "endpoint-specific; source timestamps retained when exposed",
         "instrument_scope": "BTC-specific price/bias and BTC options context where exposed",
@@ -170,17 +170,10 @@
             "value": 1798239600000,
             "json_path": "$.v3.asOf",
             "evidence": "json_key_match"
-          },
-          {
-            "field": "direction",
-            "raw_key": "bias",
-            "value": "SHORT",
-            "json_path": "$.bias",
-            "evidence": "json_key_match"
           }
         ],
         "quality": {
-          "usable_metric_count": 7,
+          "usable_metric_count": 6,
           "has_instrument_relevant_metrics": true,
           "downstream_eligible": true
         },
@@ -202,7 +195,7 @@
         "tier": "A",
         "status": "public_text_metrics_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:07:55Z",
+        "captured_at_utc": "2026-12-26T00:08:20Z",
         "source_as_of_hint": "2026-12-25T23:53:00Z",
         "freshness_class": "site states 15-minute updates",
         "instrument_scope": "Bitcoin Fear & Greed sentiment, by 1D/4H/1H/15M timeframe",
@@ -300,7 +293,7 @@
         "tier": "A",
         "status": "public_text_metrics_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:07:58Z",
+        "captured_at_utc": "2026-12-26T00:08:23Z",
         "source_as_of_hint": "2026-12-25T23:27:00Z",
         "freshness_class": "site states hourly updates; broad crypto basket, not BTC-only",
         "instrument_scope": "Broad crypto market breadth across many coins; not a BTC-only signal",
@@ -394,7 +387,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:07:58Z",
+        "captured_at_utc": "2026-12-26T00:08:23Z",
         "source_as_of_hint": null,
         "freshness_class": "not established from public capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -422,7 +415,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:07:58Z",
+        "captured_at_utc": "2026-12-26T00:08:23Z",
         "source_as_of_hint": null,
         "freshness_class": "public page only; structured streaming requires separate access",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -456,7 +449,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:01Z",
+        "captured_at_utc": "2026-12-26T00:08:26Z",
         "source_as_of_hint": null,
         "freshness_class": "public transparency page only; no signal history observed in this capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -484,7 +477,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:05Z",
+        "captured_at_utc": "2026-12-26T00:08:30Z",
         "source_as_of_hint": null,
         "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -514,12 +507,26 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:01Z",
+        "captured_at_utc": "2026-12-26T00:08:26Z",
         "source_as_of_hint": null,
         "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
         "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
         "metrics": [
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "live",
+            "json_path": "$.status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "basis",
+            "raw_key": "basis",
+            "value": -14.98,
+            "json_path": "$.basis",
+            "evidence": "json_key_match"
+          },
           {
             "field": "outcome",
             "raw_key": "status",
@@ -801,20 +808,6 @@
             "evidence": "json_key_match"
           },
           {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "live",
-            "json_path": "$.status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "basis",
-            "raw_key": "basis",
-            "value": -14.98,
-            "json_path": "$.basis",
-            "evidence": "json_key_match"
-          },
-          {
             "field": "symbol",
             "raw_key": "symbol",
             "value": "XAUUSD",
@@ -900,7 +893,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:01Z",
+        "captured_at_utc": "2026-12-26T00:08:26Z",
         "source_as_of_hint": null,
         "freshness_class": "public transparency page only; no signal history observed in this capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -928,7 +921,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:04Z",
+        "captured_at_utc": "2026-12-26T00:08:29Z",
         "source_as_of_hint": null,
         "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
         "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
@@ -951,7 +944,7 @@
           {
             "field": "as_of",
             "raw_key": "updatedAt",
-            "value": "2026-12-26T00:07:43Z",
+            "value": "2026-12-26T00:08:13Z",
             "json_path": "$.updatedAt",
             "evidence": "json_key_match"
           }
@@ -979,7 +972,7 @@
         "tier": "A",
         "status": "public_page_text_only_no_usable_metrics",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:05Z",
+        "captured_at_utc": "2026-12-26T00:08:30Z",
         "source_as_of_hint": null,
         "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -1007,7 +1000,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:06Z",
+        "captured_at_utc": "2026-12-26T00:08:31Z",
         "source_as_of_hint": null,
         "freshness_class": "D1 levels; not an intraday M1/M5/M15 source",
         "instrument_scope": "XAUUSD daily directional levels (D1), not an M1/M5/M15 signal",
@@ -1067,12 +1060,26 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:01Z",
+        "captured_at_utc": "2026-12-26T00:08:26Z",
         "source_as_of_hint": null,
         "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
         "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
         "capture_mode": "dom_text_plus_public_xhr_fetch_json",
         "metrics": [
+          {
+            "field": "outcome",
+            "raw_key": "status",
+            "value": "live",
+            "json_path": "$.status",
+            "evidence": "json_key_match"
+          },
+          {
+            "field": "basis",
+            "raw_key": "basis",
+            "value": -14.98,
+            "json_path": "$.basis",
+            "evidence": "json_key_match"
+          },
           {
             "field": "outcome",
             "raw_key": "status",
@@ -1354,20 +1361,6 @@
             "evidence": "json_key_match"
           },
           {
-            "field": "outcome",
-            "raw_key": "status",
-            "value": "live",
-            "json_path": "$.status",
-            "evidence": "json_key_match"
-          },
-          {
-            "field": "basis",
-            "raw_key": "basis",
-            "value": -14.98,
-            "json_path": "$.basis",
-            "evidence": "json_key_match"
-          },
-          {
             "field": "symbol",
             "raw_key": "symbol",
             "value": "XAUUSD",
@@ -1453,7 +1446,7 @@
         "tier": "A",
         "status": "structured_market_data_captured",
         "transport_status": "captured_public_page",
-        "captured_at_utc": "2026-12-26T00:08:04Z",
+        "captured_at_utc": "2026-12-26T00:08:29Z",
         "source_as_of_hint": null,
         "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
         "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
@@ -1476,7 +1469,7 @@
           {
             "field": "as_of",
             "raw_key": "updatedAt",
-            "value": "2026-12-26T00:07:43Z",
+            "value": "2026-12-26T00:08:13Z",
             "json_path": "$.updatedAt",
             "evidence": "json_key_match"
           }
@@ -1508,7 +1501,7 @@
       "tier": "A",
       "status": "paid_api_disabled",
       "transport_status": "paid_api_disabled",
-      "captured_at_utc": "2026-12-26T00:07:55Z",
+      "captured_at_utc": "2026-12-26T00:08:20Z",
       "freshness_class": "paid API; refresh cadence depends on selected dataset",
       "instrument_scope": "BTC perpetual/options; paid API opt-in only",
       "capture_mode": "not_requested",
@@ -1529,7 +1522,7 @@
       "tier": "A",
       "status": "public_text_metrics_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:07:55Z",
+      "captured_at_utc": "2026-12-26T00:08:20Z",
       "source_as_of_hint": "2026-12-26T00:00:00Z",
       "freshness_class": "site states 5-minute updates; parsed publication timestamp retained",
       "instrument_scope": "BTC perpetual; aggregates across the provider's tracked exchanges",
@@ -1607,7 +1600,7 @@
       "tier": "A",
       "status": "structured_market_data_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:07:55Z",
+      "captured_at_utc": "2026-12-26T00:08:20Z",
       "source_as_of_hint": null,
       "freshness_class": "endpoint-specific; source timestamps retained when exposed",
       "instrument_scope": "BTC-specific price/bias and BTC options context where exposed",
@@ -1654,17 +1647,10 @@
           "value": 1798239600000,
           "json_path": "$.v3.asOf",
           "evidence": "json_key_match"
-        },
-        {
-          "field": "direction",
-          "raw_key": "bias",
-          "value": "SHORT",
-          "json_path": "$.bias",
-          "evidence": "json_key_match"
         }
       ],
       "quality": {
-        "usable_metric_count": 7,
+        "usable_metric_count": 6,
         "has_instrument_relevant_metrics": true,
         "downstream_eligible": true
       },
@@ -1686,7 +1672,7 @@
       "tier": "A",
       "status": "public_text_metrics_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:07:55Z",
+      "captured_at_utc": "2026-12-26T00:08:20Z",
       "source_as_of_hint": "2026-12-25T23:53:00Z",
       "freshness_class": "site states 15-minute updates",
       "instrument_scope": "Bitcoin Fear & Greed sentiment, by 1D/4H/1H/15M timeframe",
@@ -1784,7 +1770,7 @@
       "tier": "A",
       "status": "public_text_metrics_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:07:58Z",
+      "captured_at_utc": "2026-12-26T00:08:23Z",
       "source_as_of_hint": "2026-12-25T23:27:00Z",
       "freshness_class": "site states hourly updates; broad crypto basket, not BTC-only",
       "instrument_scope": "Broad crypto market breadth across many coins; not a BTC-only signal",
@@ -1878,7 +1864,7 @@
       "tier": "A",
       "status": "public_page_text_only_no_usable_metrics",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:07:58Z",
+      "captured_at_utc": "2026-12-26T00:08:23Z",
       "source_as_of_hint": null,
       "freshness_class": "not established from public capture",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -1906,7 +1892,7 @@
       "tier": "A",
       "status": "public_page_text_only_no_usable_metrics",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:07:58Z",
+      "captured_at_utc": "2026-12-26T00:08:23Z",
       "source_as_of_hint": null,
       "freshness_class": "public page only; structured streaming requires separate access",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -1940,12 +1926,26 @@
       "tier": "A",
       "status": "structured_market_data_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:08:01Z",
+      "captured_at_utc": "2026-12-26T00:08:26Z",
       "source_as_of_hint": null,
       "freshness_class": "signal/profile cadence varies; preserve each record timestamp if present",
       "instrument_scope": "XAUUSD signal/profile fields; do not equate COMEX GC flow with global spot XAUUSD",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
       "metrics": [
+        {
+          "field": "outcome",
+          "raw_key": "status",
+          "value": "live",
+          "json_path": "$.status",
+          "evidence": "json_key_match"
+        },
+        {
+          "field": "basis",
+          "raw_key": "basis",
+          "value": -14.98,
+          "json_path": "$.basis",
+          "evidence": "json_key_match"
+        },
         {
           "field": "outcome",
           "raw_key": "status",
@@ -2227,20 +2227,6 @@
           "evidence": "json_key_match"
         },
         {
-          "field": "outcome",
-          "raw_key": "status",
-          "value": "live",
-          "json_path": "$.status",
-          "evidence": "json_key_match"
-        },
-        {
-          "field": "basis",
-          "raw_key": "basis",
-          "value": -14.98,
-          "json_path": "$.basis",
-          "evidence": "json_key_match"
-        },
-        {
           "field": "symbol",
           "raw_key": "symbol",
           "value": "XAUUSD",
@@ -2326,7 +2312,7 @@
       "tier": "A",
       "status": "public_page_text_only_no_usable_metrics",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:08:01Z",
+      "captured_at_utc": "2026-12-26T00:08:26Z",
       "source_as_of_hint": null,
       "freshness_class": "public transparency page only; no signal history observed in this capture",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -2354,7 +2340,7 @@
       "tier": "A",
       "status": "structured_market_data_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:08:04Z",
+      "captured_at_utc": "2026-12-26T00:08:29Z",
       "source_as_of_hint": null,
       "freshness_class": "mixed cadence; quote timestamp retained, institutional context may be daily/weekly/monthly",
       "instrument_scope": "XAU quote only; silver quote excluded; institutional context cadence is slower",
@@ -2377,7 +2363,7 @@
         {
           "field": "as_of",
           "raw_key": "updatedAt",
-          "value": "2026-12-26T00:07:43Z",
+          "value": "2026-12-26T00:08:13Z",
           "json_path": "$.updatedAt",
           "evidence": "json_key_match"
         }
@@ -2405,7 +2391,7 @@
       "tier": "A",
       "status": "public_page_text_only_no_usable_metrics",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:08:05Z",
+      "captured_at_utc": "2026-12-26T00:08:30Z",
       "source_as_of_hint": null,
       "freshness_class": "public product page/stats only; live chart setups not exposed in this public capture",
       "capture_mode": "dom_text_plus_public_xhr_fetch_json",
@@ -2433,7 +2419,7 @@
       "tier": "A",
       "status": "structured_market_data_captured",
       "transport_status": "captured_public_page",
-      "captured_at_utc": "2026-12-26T00:08:06Z",
+      "captured_at_utc": "2026-12-26T00:08:31Z",
       "source_as_of_hint": null,
       "freshness_class": "D1 levels; not an intraday M1/M5/M15 source",
       "instrument_scope": "XAUUSD daily directional levels (D1), not an M1/M5/M15 signal",
@@ -2484,5 +2470,5 @@
       "notes": "Published horizons are D1/H4/H1, recomputed on candle close. Not a source for M1/M5 predictions; retain each timeframe independently."
     }
   ],
-  "content_sha256": "3ffee4e990f1cc2bdf659c6d8d322c326530131d82219cb2987a62fb700043f5"
+  "content_sha256": "e55f79d74513302e5ce6a6e048749e67a988a94067517c648b04997ae9e325e5"
 }
