@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import csv
 import json
+import math
 import os
 import re
 import sys
@@ -194,6 +195,250 @@ def describe_payload(payload: Any) -> dict[str, Any]:
         first_keys = list(payload[0].keys())[:40] if payload and isinstance(payload[0], dict) else []
         return {"shape": "array", "items_seen": len(payload), "first_item_keys": [str(k)[:80] for k in first_keys]}
     return {"shape": type(payload).__name__}
+
+
+
+
+CANDLE_SECONDS = {"5m": 300, "15m": 900, "1h": 3600}
+
+
+def _parse_utc_timestamp(value: Any) -> datetime:
+    if isinstance(value, (int, float)):
+        seconds = float(value) / 1000 if float(value) > 10_000_000_000 else float(value)
+        return datetime.fromtimestamp(seconds, tz=timezone.utc)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Missing candle timestamp")
+    parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _parse_binance_klines(payload: Any, timeframe: str, *, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Parse public Binance spot klines, keeping only fully closed candles."""
+    if not isinstance(payload, list):
+        raise ValueError("Binance kline response is not a list")
+    current_ms = int(((now or datetime.now(timezone.utc)).timestamp()) * 1000)
+    bars: list[dict[str, Any]] = []
+    for row in payload:
+        if not isinstance(row, list) or len(row) < 7:
+            continue
+        try:
+            open_ms, close_ms = int(row[0]), int(row[6])
+            if close_ms > current_ms:
+                continue
+            values = [float(row[index]) for index in (1, 2, 3, 4)]
+            if not all(math.isfinite(value) for value in values):
+                continue
+            bar = {
+                "open_time": datetime.fromtimestamp(open_ms / 1000, tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "close_time": datetime.fromtimestamp(close_ms / 1000, tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "open": values[0], "high": values[1], "low": values[2], "close": values[3],
+            }
+            if len(row) > 5:
+                volume = float(row[5])
+                if math.isfinite(volume):
+                    bar["volume"] = volume
+            if len(row) > 8:
+                bar["trade_count"] = int(row[8])
+            bars.append(bar)
+        except (TypeError, ValueError, OverflowError, IndexError):
+            continue
+    return sorted(bars, key=lambda item: item["open_time"])
+
+
+def _parse_xaus_chart(payload: Any, timeframe: str, *, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Parse XAUS XAU/USD chart data only when the API explicitly reports fresh upstream data."""
+    if not isinstance(payload, dict):
+        raise ValueError("XAUS chart response is not an object")
+    if normalize_timeframe(payload.get("interval")) != timeframe:
+        raise ValueError("XAUS returned a different timeframe than requested")
+    state = payload.get("data_state") or {}
+    if state.get("status") != "fresh" or state.get("source") not in {"upstream", "cache"}:
+        raise ValueError(f"XAUS chart data is not fresh upstream data: {state.get('status')}/{state.get('source')}")
+    updated_at = payload.get("updated_at")
+    if not updated_at:
+        raise ValueError("XAUS chart response has no updated_at timestamp")
+    updated = _parse_utc_timestamp(updated_at)
+    current = now or datetime.now(timezone.utc)
+    age_seconds = (current.astimezone(timezone.utc) - updated).total_seconds()
+    if age_seconds < -60 or age_seconds > 900:
+        raise ValueError(f"XAUS chart response is too old: {int(age_seconds)} seconds")
+    points = payload.get("points")
+    if not isinstance(points, list):
+        raise ValueError("XAUS chart response has no points array")
+    interval_seconds = CANDLE_SECONDS[timeframe]
+    bars: list[dict[str, Any]] = []
+    for point in points:
+        if not isinstance(point, dict):
+            continue
+        try:
+            open_time = _parse_utc_timestamp(point.get("t"))
+            close_time = open_time.timestamp() + interval_seconds - 1
+            if close_time > current.timestamp():
+                continue
+            values = [float(point[key]) for key in ("o", "h", "l", "c")]
+            if not all(math.isfinite(value) for value in values):
+                continue
+            bar = {
+                "open_time": open_time.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "close_time": datetime.fromtimestamp(close_time, tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "open": values[0], "high": values[1], "low": values[2], "close": values[3],
+            }
+            if point.get("v") is not None:
+                volume = float(point["v"])
+                if math.isfinite(volume):
+                    bar["volume"] = volume
+            bars.append(bar)
+        except (TypeError, ValueError, OverflowError, KeyError):
+            continue
+    return sorted(bars, key=lambda item: item["open_time"])
+
+
+def _ema(values: list[float], period: int) -> float:
+    alpha = 2.0 / (period + 1.0)
+    current = values[0]
+    for value in values[1:]:
+        current = alpha * value + (1.0 - alpha) * current
+    return current
+
+
+def _candle_metrics(bars: list[dict[str, Any]], timeframe: str, *, path: str) -> list[dict[str, Any]]:
+    """Build compact technical context from closed OHLC candles; this is not a forecast."""
+    if timeframe not in CANDLE_SECONDS or not bars:
+        return []
+    recent = bars[-40:]
+    closes = [float(bar["close"]) for bar in recent]
+    last = recent[-1]
+
+    def metric(field: str, value: Any, suffix: str) -> dict[str, Any]:
+        return {
+            "field": field,
+            "raw_key": suffix,
+            "value": value,
+            "json_path": f"{path}.{suffix}",
+            "evidence": "derived_from_closed_public_ohlc",
+            "timeframe": timeframe,
+        }
+
+    metrics: list[dict[str, Any]] = [
+        metric("ohlc_bars", recent, "recent_closed_bars"),
+        metric("latest_close", closes[-1], "latest_close"),
+        metric("closed_bar_time", last["close_time"], "latest_closed_bar_time"),
+        metric("closed_bar_count", len(recent), "closed_bar_count"),
+    ]
+    if len(closes) >= 2 and closes[-2] != 0:
+        metrics.append(metric("change_pct_1bar", round((closes[-1] / closes[-2] - 1) * 100, 6), "change_pct_1bar"))
+    if len(closes) >= 4 and closes[-4] != 0:
+        metrics.append(metric("change_pct_3bars", round((closes[-1] / closes[-4] - 1) * 100, 6), "change_pct_3bars"))
+    if len(closes) >= 9:
+        metrics.append(metric("ema_9", round(_ema(closes[-min(len(closes), 36):], 9), 8), "ema_9"))
+    if len(closes) >= 21:
+        ema9 = _ema(closes[-min(len(closes), 60):], 9)
+        ema21 = _ema(closes[-min(len(closes), 60):], 21)
+        metrics.extend([
+            metric("ema_21", round(ema21, 8), "ema_21"),
+            metric("technical_bias", "BULLISH" if closes[-1] > ema9 > ema21 else "BEARISH" if closes[-1] < ema9 < ema21 else "NEUTRAL", "technical_bias"),
+        ])
+    if len(closes) >= 15:
+        changes = [closes[index] - closes[index - 1] for index in range(len(closes) - 14, len(closes))]
+        gains = [max(change, 0.0) for change in changes]
+        losses = [max(-change, 0.0) for change in changes]
+        average_gain = sum(gains) / 14
+        average_loss = sum(losses) / 14
+        rsi = 100.0 if average_loss == 0 and average_gain > 0 else 50.0 if average_gain == average_loss == 0 else 100.0 - (100.0 / (1.0 + average_gain / average_loss))
+        metrics.append(metric("rsi_14", round(rsi, 4), "rsi_14"))
+        true_ranges = []
+        start = max(1, len(recent) - 14)
+        for index in range(start, len(recent)):
+            current_bar, previous = recent[index], recent[index - 1]
+            true_ranges.append(max(
+                float(current_bar["high"]) - float(current_bar["low"]),
+                abs(float(current_bar["high"]) - float(previous["close"])),
+                abs(float(current_bar["low"]) - float(previous["close"])),
+            ))
+        if true_ranges:
+            metrics.append(metric("atr_14", round(sum(true_ranges) / len(true_ranges), 8), "atr_14"))
+    return metrics
+
+
+def capture_public_candle_api(source: dict[str, Any]) -> dict[str, Any]:
+    """Collect source-declared public OHLC intervals from keyless JSON APIs."""
+    result: dict[str, Any] = {
+        "source_id": source["id"], "provider": source["name"], "market": source["market"],
+        "role": source["role"], "tier": source["tier"], "status": "not_started",
+        "captured_at_utc": utc_now(), "pages": [], "network_events": [], "metrics": [],
+        "source_as_of_hint": None, "instrument_scope": source.get("instrument_scope", ""),
+        "notes": source.get("caution", ""), "capture_mode": "public_rest_ohlc_api",
+    }
+    requests_config = source.get("api_requests", [])
+    if not requests_config:
+        result["status"] = "no_api_requests_configured"
+        return result
+    all_metrics: list[dict[str, Any]] = []
+    latest_bar_time: str | None = None
+    successful = 0
+    failures: list[str] = []
+    for request_config in requests_config:
+        url = str(request_config.get("url", ""))
+        timeframe = normalize_timeframe(request_config.get("timeframe"))
+        page = {
+            "requested_url": safe_url(url), "http_status": None,
+            "title": f"Public {request_config.get('format', 'OHLC')} {timeframe or 'unlabelled'}",
+            "timeframe": timeframe,
+        }
+        try:
+            if not url.startswith("https://") or not timeframe:
+                raise ValueError("Invalid public candle request configuration")
+            response = requests.get(
+                url, headers={"Accept": "application/json", "User-Agent": USER_AGENT}, timeout=25
+            )
+            page["http_status"] = response.status_code
+            response.raise_for_status()
+            payload = response.json()
+            request_format = request_config.get("format")
+            if request_format == "binance_klines":
+                bars = _parse_binance_klines(payload, timeframe)
+                provider_timestamp = None
+                if not bars:
+                    raise ValueError("Binance returned no fully closed candles")
+                path = "$.klines"
+            elif request_format == "xaus_chart":
+                bars = _parse_xaus_chart(payload, timeframe)
+                provider_timestamp = payload.get("updated_at")
+                page["data_state_status"] = (payload.get("data_state") or {}).get("status")
+                page["data_state_source"] = (payload.get("data_state") or {}).get("source")
+                if not bars:
+                    raise ValueError("XAUS returned no fully closed candles")
+                path = "$.points"
+            else:
+                raise ValueError(f"Unsupported public candle format: {request_format}")
+            all_metrics.extend(_candle_metrics(bars, timeframe, path=path))
+            latest = bars[-1]["close_time"]
+            if latest_bar_time is None or latest > latest_bar_time:
+                latest_bar_time = latest
+            page["bar_count"] = len(bars)
+            page["source_as_of_hint"] = latest
+            if provider_timestamp:
+                page["api_updated_at"] = provider_timestamp
+            successful += 1
+        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+            page["error_type"] = type(exc).__name__
+            page["error"] = str(exc)[:240]
+            failures.append(f"{timeframe or 'unknown'}: {type(exc).__name__}")
+        result["pages"].append(page)
+    result["metrics"] = all_metrics[:120]
+    result["source_as_of_hint"] = latest_bar_time
+    result["status"] = "structured_market_data_captured" if all_metrics else "public_api_no_fresh_candles"
+    result["request_success_count"] = successful
+    result["request_count"] = len(requests_config)
+    if failures:
+        result["notes"] = (str(result["notes"]) + " Partial API capture: " + "; ".join(failures)).strip()
+    result["quality_hint"] = {
+        "timeframes_requested": len(requests_config),
+        "timeframes_captured": successful,
+    }
+    return result
 
 
 def text_excerpt(text: str) -> str:
@@ -399,6 +644,8 @@ async def run_harvest(include_paid_api: bool) -> list[dict[str, Any]]:
         async def bounded_capture(source: dict[str, Any]) -> dict[str, Any]:
             if source.get("collector") == "newhedge_api":
                 return await asyncio.to_thread(capture_newhedge_api, source, include_paid_api)
+            if source.get("collector") == "public_candle_api":
+                return await asyncio.to_thread(capture_public_candle_api, source)
             async with semaphore:
                 return await capture_public_page(browser, source)
 
