@@ -68,7 +68,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "val": ("val", "valuearealow", "value_area_low"),
     "vwap": ("vwap", "volumeweightedaverageprice", "volume_weighted_average_price"),
     "as_of": ("asof", "as_of", "as_of_ms", "timestamp", "updatedat", "updated_at", "lastupdated", "last_updated", "createdat", "created_at"),
-    "timeframe": ("timeframe", "time_frame", "interval", "period"),
+    "timeframe": ("timeframe", "time_frame", "interval", "period", "tf", "resolution", "res"),
     "forecast_horizon": ("forecasthorizon", "forecast_horizon", "horizon"),
     "confidence_level": ("confidence", "confidencelevel", "confidence_level", "probability"),
     "lower_bound": ("lowerbound", "lower_bound", "lowertarget", "lower_target"),
@@ -103,39 +103,78 @@ def scalar_value(value: Any) -> bool:
     return value is None or isinstance(value, (str, int, float, bool))
 
 
+def normalize_timeframe(value: Any) -> str | None:
+    """Normalize only explicit timeframe values from a source response."""
+    if value is None:
+        return None
+    compact = "".join(ch for ch in str(value).strip().lower() if ch.isalnum())
+    aliases = {
+        "5m": "5m", "5min": "5m", "5mins": "5m", "5minute": "5m",
+        "5minutes": "5m", "300s": "5m", "300sec": "5m",
+        "15m": "15m", "15min": "15m", "15mins": "15m", "15minute": "15m",
+        "15minutes": "15m", "900s": "15m", "900sec": "15m",
+        "1h": "1h", "1hr": "1h", "1hour": "1h", "60m": "1h",
+        "60min": "1h", "60minute": "1h", "60minutes": "1h", "3600s": "1h",
+    }
+    return aliases.get(compact)
+
+
+def _timeframe_from_path(path: str) -> str | None:
+    for segment in re.split(r"[.\[\]]+", path):
+        timeframe = normalize_timeframe(segment.strip(" '\""))
+        if timeframe:
+            return timeframe
+    return None
+
+
 def extract_metrics(payload: Any, max_items: int = MAX_METRICS_PER_PAYLOAD) -> list[dict[str, Any]]:
-    """Extract known scalar fields and retain JSON paths for auditability."""
+    """Extract known scalar fields and retain JSON paths and explicit timeframe context."""
     metrics: list[dict[str, Any]] = []
 
-    def walk(value: Any, path: str, depth: int) -> None:
+    def walk(value: Any, path: str, depth: int, inherited_timeframe: str | None = None) -> None:
         if len(metrics) >= max_items or depth > 9:
             return
         if isinstance(value, dict):
+            contextual_timeframe = inherited_timeframe or _timeframe_from_path(path)
+            for key, child in value.items():
+                normalized_key = re.sub(r"[^a-z0-9]", "", str(key).lower())
+                canonical_key = ALIAS_TO_CANONICAL.get(normalized_key)
+                if canonical_key == "timeframe" and scalar_value(child):
+                    contextual_timeframe = normalize_timeframe(child) or contextual_timeframe
+                    break
+
             for key, child in value.items():
                 normalized = re.sub(r"[^a-z0-9]", "", str(key).lower())
                 canonical = ALIAS_TO_CANONICAL.get(normalized)
                 child_path = f"{path}.{key}" if path else str(key)
                 if canonical and scalar_value(child) and child is not None:
-                    metrics.append({
+                    item = {
                         "field": canonical,
                         "raw_key": str(key)[:100],
                         "value": child if not isinstance(child, str) else child[:300],
                         "json_path": child_path[:500],
-                        "evidence": "json_key_match"
-                    })
+                        "evidence": "json_key_match",
+                    }
+                    metric_timeframe = (
+                        normalize_timeframe(child) if canonical == "timeframe"
+                        else contextual_timeframe or _timeframe_from_path(child_path)
+                    )
+                    if metric_timeframe:
+                        item["timeframe"] = metric_timeframe
+                    metrics.append(item)
                 if isinstance(child, (dict, list)):
-                    walk(child, child_path, depth + 1)
+                    child_timeframe = contextual_timeframe or _timeframe_from_path(child_path)
+                    walk(child, child_path, depth + 1, child_timeframe)
                 if len(metrics) >= max_items:
                     return
         elif isinstance(value, list):
             for index, child in enumerate(value[:250]):
                 if isinstance(child, (dict, list)):
-                    walk(child, f"{path}[{index}]", depth + 1)
-                if len(metrics) >= max_items:
-                    return
+                    walk(child, f"{path}[{index}]", depth + 1, inherited_timeframe)
 
     walk(payload, "$", 0)
     return metrics
+
 
 
 def describe_payload(payload: Any) -> dict[str, Any]:
