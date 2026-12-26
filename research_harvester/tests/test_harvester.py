@@ -1,8 +1,16 @@
 import json
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
-from research_harvester.harvest import describe_payload, extract_metrics, safe_url
+from research_harvester.harvest import (
+    _candle_metrics,
+    _parse_binance_klines,
+    _parse_xaus_chart,
+    describe_payload,
+    extract_metrics,
+    safe_url,
+)
 
 
 class HarvesterTests(unittest.TestCase):
@@ -55,8 +63,8 @@ class HarvesterTests(unittest.TestCase):
         catalog_path = Path(__file__).resolve().parents[1] / "sources.json"
         catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
         sources = catalog["sources"]
-        self.assertEqual(len(sources), 12)
-        self.assertEqual(len({item["id"] for item in sources}), 12)
+        self.assertEqual(len(sources), 14)
+        self.assertEqual(len({item["id"] for item in sources}), 14)
         markets = {item["market"] for item in sources}
         self.assertTrue(any("BTC" in market for market in markets))
         self.assertTrue(any("XAUUSD" in market for market in markets))
@@ -68,6 +76,40 @@ class HarvesterTests(unittest.TestCase):
         self.assertEqual(newhedge["collector"], "newhedge_api")
         self.assertEqual(newhedge["access"], "paid_api_token_required")
         self.assertEqual(newhedge["capture_urls"], [])
+
+
+    def test_binance_parser_excludes_open_candle_and_labels_source_timeframe(self):
+        now = datetime(2026, 12, 26, 1, 7, tzinfo=timezone.utc)
+        payload = [
+            [1798246500000, "100", "102", "99", "101", "12", 1798246799999, "1200", 88, "5", "500", "0"],
+            [1798246800000, "101", "104", "100", "103", "14", 1798247099999, "1442", 92, "7", "720", "0"],
+            [1798247100000, "103", "105", "102", "104", "3", 1798247399999, "312", 12, "1", "104", "0"],
+        ]
+        bars = _parse_binance_klines(payload, "5m", now=now)
+        self.assertEqual(len(bars), 2)
+        metrics = _candle_metrics(bars, "5m", path="$.klines")
+        self.assertTrue(metrics)
+        self.assertTrue(all(item["timeframe"] == "5m" for item in metrics))
+        self.assertEqual(next(item for item in metrics if item["field"] == "latest_close")["value"], 103.0)
+        self.assertIn("ohlc_bars", {item["field"] for item in metrics})
+
+    def test_xaus_requires_fresh_upstream_chart_and_explicit_interval(self):
+        now = datetime(2026, 12, 26, 1, 10, tzinfo=timezone.utc)
+        payload = {
+            "interval": "5m",
+            "updated_at": "2026-12-26T01:09:00Z",
+            "data_state": {"status": "fresh", "source": "upstream", "age_seconds": 60},
+            "points": [
+                {"t": 1798246800, "o": 4200, "h": 4202, "l": 4199, "c": 4201, "v": 10},
+                {"t": 1798247100, "o": 4201, "h": 4204, "l": 4200, "c": 4203, "v": 12},
+                {"t": 1798247400, "o": 4203, "h": 4205, "l": 4201, "c": 4204, "v": 13},
+            ],
+        }
+        bars = _parse_xaus_chart(payload, "5m", now=now)
+        self.assertEqual(len(bars), 2)
+        payload["data_state"]["status"] = "stale"
+        with self.assertRaises(ValueError):
+            _parse_xaus_chart(payload, "5m", now=now)
 
 
 if __name__ == "__main__":
