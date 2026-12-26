@@ -1,28 +1,30 @@
-name: PlatformsApp Market Harvester CI
+name: PlatformsApp Market Information Engine
 
 on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
   push:
     branches:
       - feature/market-source-harvester
     paths:
       - "research_harvester/**"
-      - "Dockerfile.market-harvester"
-      - ".dockerignore"
-      - "deploy/market-harvester/**"
       - ".github/workflows/market-source-harvest.yml"
-  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: platformsapp-market-harvester-ci
-  cancel-in-progress: true
+  group: platformsapp-market-information-refresh
+  cancel-in-progress: false
 
 jobs:
   validate:
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Checkout market information engine
         uses: actions/checkout@v4
@@ -37,10 +39,37 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --disable-pip-version-check --retries 5 --timeout 30 -r research_harvester/requirements.txt
 
-      - name: Check syntax and unit tests
+      - name: Syntax and unit tests
         run: |
           python -m compileall -q research_harvester
           python -m unittest discover -s research_harvester/tests -p "test_*.py" -v
 
-      - name: Validate Docker deployment image
-        run: docker build --file Dockerfile.market-harvester --tag platformsapp-market-harvester:ci .
+  publish-market-snapshot:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout default branch market engine
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: research_harvester/requirements.txt
+
+      - name: Install collector dependencies
+        run: python -m pip install --disable-pip-version-check --retries 5 --timeout 30 -r research_harvester/requirements.txt
+
+      - name: Install Chromium and system dependencies
+        run: python -m playwright install --with-deps chromium
+
+      - name: Collect, validate and publish one five-minute snapshot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MARKET_SUMMARY_BRANCH: market-data-live
+        run: python -m research_harvester.quality_runner --publish-to-github
