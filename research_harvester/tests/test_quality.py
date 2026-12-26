@@ -32,12 +32,13 @@ class SourceQualityTests(unittest.TestCase):
             "Daily Bitcoin Fear and Greed Index: 55/100, showing Neutral. "
             "4-hour Bitcoin Fear and Greed Index: 54/100, showing Neutral. "
             "1-hour Bitcoin Fear and Greed Index: 61/100, showing Greed. "
-            "15-minute Bitcoin Fear and Greed Index: 61/100, showing Greed. "
+            "15-minute Bitcoin Fear and Greed Index: 59/100, showing Greed. "
+            "5-minute Bitcoin Fear and Greed Index: 62/100, showing Greed. "
             "LAST UPDATED 25 DEC 2026, 23:10 UTC"
         )
         metrics, as_of = _parse_cfgi(text)
         scores = {item["timeframe"]: item["value"] for item in metrics if item["field"] == "sentiment_score"}
-        self.assertEqual(scores, {"1d": 55, "4h": 54, "1h": 61, "15m": 61})
+        self.assertEqual(scores, {"1h": 61, "15m": 59, "5m": 62})
         self.assertEqual(as_of, "2026-12-25T23:10:00Z")
 
     def test_cryptosignalapp_is_explicitly_market_breadth_not_btc_signal(self):
@@ -94,6 +95,31 @@ class SourceQualityTests(unittest.TestCase):
         self.assertEqual(result["metrics"], [])
         self.assertFalse(result["quality"]["downstream_eligible"])
         self.assertEqual(result["status"], "public_page_text_only_no_usable_metrics")
+
+    def test_frame_views_only_include_explicitly_tagged_metrics(self):
+        snapshot = build_snapshot([
+            {
+                "source_id": "btc-frame-source",
+                "market": "BTC",
+                "status": "structured_market_data_captured",
+                "metrics": [
+                    {"field": "direction", "value": "buy", "timeframe": "5m"},
+                    {"field": "sentiment_score", "value": 58, "timeframe": "15m"},
+                    {"field": "trend", "value": "bullish", "timeframe": "1h"},
+                    {"field": "funding_rate", "value": 0.01},
+                ],
+            }
+        ])
+        validate_snapshot(snapshot)
+        self.assertEqual(len(snapshot["timeframes"]["5m"]["BTC"]), 1)
+        self.assertEqual(len(snapshot["timeframes"]["15m"]["BTC"]), 1)
+        self.assertEqual(len(snapshot["timeframes"]["1h"]["BTC"]), 1)
+        frame_fields = {
+            metric["field"]
+            for record in snapshot["timeframes"]["5m"]["BTC"]
+            for metric in record["metrics"]
+        }
+        self.assertNotIn("funding_rate", frame_fields)
 
     def test_summary_compacts_evidence_and_keeps_only_consumer_fields(self):
         source = {
