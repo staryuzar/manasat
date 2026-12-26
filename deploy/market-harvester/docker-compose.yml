@@ -1,0 +1,28 @@
+services:
+  market-harvester:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.market-harvester
+    image: platformsapp-market-harvester:latest
+    container_name: platformsapp-market-harvester
+    restart: unless-stopped
+    init: true
+    shm_size: "1gb"
+    mem_limit: 4g
+    cpus: 2.0
+    env_file:
+      - .env
+    environment:
+      GITHUB_REPOSITORY: staryuzar/manasat
+      MARKET_SUMMARY_BRANCH: market-data-live
+      MARKET_CYCLE_SECONDS: "30"
+      MARKET_MAX_CYCLE_SECONDS: "180"
+      MARKET_OUTPUT_DIR: /app/output
+      MARKET_HEALTH_FILE: /app/runtime/worker_health.json
+    volumes:
+      - ./runtime:/app/runtime
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
