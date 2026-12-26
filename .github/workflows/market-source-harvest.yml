@@ -1,9 +1,6 @@
-name: PlatformsApp Market Information Engine
+name: PlatformsApp Market Engine Validation
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
-  workflow_dispatch:
   push:
     branches:
       - feature/market-source-harvester
@@ -12,15 +9,10 @@ on:
       - ".github/workflows/market-source-harvest.yml"
 
 permissions:
-  contents: write
-
-concurrency:
-  group: platformsapp-market-information-refresh
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   validate:
-    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -28,6 +20,8 @@ jobs:
     steps:
       - name: Checkout market information engine
         uses: actions/checkout@v4
+        with:
+          ref: feature/market-source-harvester
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -43,33 +37,3 @@ jobs:
         run: |
           python -m compileall -q research_harvester
           python -m unittest discover -s research_harvester/tests -p "test_*.py" -v
-
-  publish-market-snapshot:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout default branch market engine
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: research_harvester/requirements.txt
-
-      - name: Install collector dependencies
-        run: python -m pip install --disable-pip-version-check --retries 5 --timeout 30 -r research_harvester/requirements.txt
-
-      - name: Install Chromium and system dependencies
-        run: python -m playwright install --with-deps chromium
-
-      - name: Collect, validate and publish one five-minute snapshot
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          MARKET_SUMMARY_BRANCH: market-data-live
-        run: python -m research_harvester.quality_runner --publish-to-github
