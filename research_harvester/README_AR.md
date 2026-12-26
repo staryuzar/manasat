@@ -6,6 +6,7 @@
 
 - زيارة صفحات المصادر العامة عبر Playwright داخل GitHub-hosted runner.
 - التقاط النص الظاهر وبيانات DOM واستجابات Fetch/XHR العامة.
+- قراءة واجهات JSON العامة المباشرة لشموع Binance BTCUSDT Spot وXAUS XAU/USD Spot، مع الاحتفاظ بإطار الطلب ووقت آخر شمعة مغلقة.
 - استخراج الحقول المنظمة مع الاحتفاظ بمسار JSON ووقت الالتقاط ووقت المصدر عند توافره.
 - تصفية أسعار الخطط والواجهة والبيانات التسويقية غير السوقية.
 - الفصل بين BTC وBTC perpetual، وبين XAUUSD وCOMEX GC/MGC.
@@ -14,9 +15,9 @@
 
 ## المصادر
 
-12 مصدرًا مسجلًا:
-- BTC: Newhedge، FMchart، Sentideck، CFGI، CryptoSignalAPP، GT3 AI، Block Scholes.
-- الذهب/العقود: AK Order Flow، GOFX AI، XAUUSDGlobal Pro، ICC Charts، LevelEngine.
+14 مصدرًا مسجلًا:
+- BTC: Newhedge، FMchart، Sentideck، CFGI، CryptoSignalAPP، GT3 AI، Block Scholes، Binance BTCUSDT Spot.
+- الذهب/العقود: AK Order Flow، GOFX AI، XAUUSDGlobal Pro، ICC Charts، LevelEngine، XAUS XAU/USD Spot.
 
 Newhedge المدفوع معطل افتراضيًا. لا يستخدم المحرك تسجيل دخول المستخدم أو ملفات تعريف ارتباطه، ولا يتجاوز CAPTCHA أو اشتراكًا أو حاجز وصول.
 
@@ -39,9 +40,11 @@ Newhedge المدفوع معطل افتراضيًا. لا يستخدم المح�
 - أسواق منفصلة: BTC وXAUUSD وCOMEX_GC_MGC وOTHER.
 - إطارات زمنية مستقلة: `5m` و`15m` و`1h`.
 - لا يُسند إطار إلى القياس إلا إذا أعلنته بيانات المصدر صراحةً عبر timeframe/interval أو مسار بيانات واضح.
+- تُحفظ سلسلة الشموع المغلقة الأخيرة مع مؤشرات وصفية محسوبة منها؛ لا تُستخدم الشمعة المفتوحة ولا تُعرض المؤشرات المشتقة على أنها توقعات.
 - تحديث صفحة المصدر كل خمس دقائق لا يعني أن كل قياس فيها هو قراءة فريم 5 دقائق.
 - لا تُنسخ قراءة الساعة إلى 15 دقيقة أو 5 دقائق. إذا لم تتوفر قراءة مستقلة يبقى إطارها بلا بيانات.
 - تظل أوقات المصدر منفصلة عن وقت التقاط العامل.
+- Binance يمثل BTCUSDT الفوري على منصة Binance فقط. XAUS يمثل XAU/USD الفوري، ولا يحل محل COMEX GC أو أسعار وسيط MT5.
 
 ## فصل الجدولة عن كود المحرك
 
